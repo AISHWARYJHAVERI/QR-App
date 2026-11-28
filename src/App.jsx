@@ -5,7 +5,7 @@ import axios from 'axios';
 import { setAdminToken } from './utils/adminAuth';
 import './App.css';
 import './pages/Pages.css';
-const Users = lazy(() => import('./Users/Users'));
+import Users from './Users/Users';
 const Features = lazy(() => import('./pages/Features'));
 const Solutions = lazy(() => import('./pages/Solutions'));
 const Developer = lazy(() => import('./pages/Developer'));
