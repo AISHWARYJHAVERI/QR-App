@@ -341,6 +341,14 @@
 .sa-qr-actions .sa-primary,
 .sa-qr-actions .sa-secondary { width: auto; margin-top: 0; }
 
+.sa-top-actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.sa-top-actions .sa-secondary { margin-top: 0; }
+
 @media (max-width: 860px) {
   .sa-grid { grid-template-columns: 1fr; }
   .sa-wide { grid-column: auto; }

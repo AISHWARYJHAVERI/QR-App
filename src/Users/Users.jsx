@@ -18,6 +18,8 @@ import ImportExcel from './ImportExcel/ImportExcel';
 import Admins from '../Admins/Admins';
 import ScanAnalytics from './ScanAnalytics/ScanAnalytics';
 import PrintQROptions from '../components/PrintQROptions';
+import BackupManager from '../components/BackupManager';
+import { adminAuthHeaders } from '../utils/adminAuth';
 
 const paginatorTemplate = {
     layout: 'FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport',
@@ -62,6 +64,7 @@ function Users({ isLoggedIn }) {
     const [printDialogVisible, setPrintDialogVisible] = useState(false);
     const [printCurrentItem, setPrintCurrentItem] = useState(null);
     const [printFolder, setPrintFolder] = useState(null);
+    const [showBackup, setShowBackup] = useState(false);
     const toast = useRef(null);
     const tableContainerRef = useRef(null);
     const showSelectionRef = useRef(showSelection);
@@ -313,8 +316,17 @@ function Users({ isLoggedIn }) {
         localStorage.setItem('users_cache', JSON.stringify(updated));
     };
 
-    const handleImported = () => {
-        fetchUsers();
+    const createImportBackup = async () => {
+        try {
+            await axios.post('/api/backups/create', { label: 'After Excel import', type: 'import' }, { headers: adminAuthHeaders() });
+        } catch {
+            // Backup failure must never fail the import itself.
+        }
+    };
+
+    const handleImported = async () => {
+        await fetchUsers();
+        await createImportBackup();
     };
 
     const handleRouteImport = async (groups, skipped) => {
@@ -361,6 +373,7 @@ function Users({ isLoggedIn }) {
                 const reasons = skipped.slice(0, 5).map(s => `${s.name || 'Unnamed'}: ${s.reason}`).join('; ');
                 showError(`Skipped ${skippedCount} row${skippedCount > 1 ? 's' : ''} — ${reasons}${skippedCount > 5 ? ` (+${skippedCount - 5} more)` : ''}`);
             }
+            await createImportBackup();
         } catch {
             showError('Error importing users.');
         }
@@ -637,6 +650,16 @@ function Users({ isLoggedIn }) {
                     title="Print QR"
                     style={{ borderRadius: '12px', padding: '0.6rem 1.5rem', backgroundColor: '#6366f1', color: '#ffffff', border: '1px solid transparent', minWidth: '200px' }}
                 />
+                {isLoggedIn ? (
+                    <button
+                        type="button"
+                        className="change-days-btn"
+                        onClick={() => setShowBackup(true)}
+                        title="Backup and restore Manage Users data"
+                    >
+                        <i className="pi pi-database me-1"></i> Users Backup
+                    </button>
+                ) : null}
                 <ImportExcel
                     onImported={handleImported}
                     onRouteImport={handleRouteImport}
@@ -859,6 +882,14 @@ function Users({ isLoggedIn }) {
                 committeeItems={isFolderView && activeFolder ? displayData : []}
                 committeeDisabled={!isFolderView}
                 eventDates={eventDates}
+            />
+
+            <BackupManager
+                mode="users"
+                visible={showBackup && isLoggedIn}
+                onHide={() => setShowBackup(false)}
+                headers={adminAuthHeaders()}
+                onChanged={handleImported}
             />
 
             {folderMissing && (

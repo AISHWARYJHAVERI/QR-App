@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { buildQRData, buildQRImageUrl, DEFAULT_QR_TIMES } from '../utils/qrDates';
 import { printQRCards } from '../utils/printQR';
+import BackupManager from '../components/BackupManager';
 import './SuperAdmin.css';
 
 const TOKEN_KEY = 'qr_superadmin_token';
@@ -41,6 +42,7 @@ const SuperAdmin = () => {
   const [passwordMessage, setPasswordMessage] = useState('');
 
   const [qrUrl, setQrUrl] = useState('');
+  const [showBackup, setShowBackup] = useState(false);
 
   const [qrAdminForm, setQrAdminForm] = useState({ name: '', username: '', role: 'President', phone: '', city: '' });
   const [promotePasswords, setPromotePasswords] = useState({});
@@ -285,14 +287,24 @@ const SuperAdmin = () => {
           <h1>Super Admin Control</h1>
           <p>Signed in as <strong>{username}</strong></p>
         </div>
-        <button
-          type="button"
-          className="sa-secondary"
-          onClick={handleLogout}
-          title="Sign out of Super Admin"
-        >
-          <i className="pi pi-sign-out"></i> Log Out
-        </button>
+        <div className="sa-top-actions">
+          <button
+            type="button"
+            className="sa-secondary"
+            onClick={() => setShowBackup(true)}
+            title="Backup and restore app data"
+          >
+            <i className="pi pi-database"></i> Backup &amp; Restore
+          </button>
+          <button
+            type="button"
+            className="sa-secondary"
+            onClick={handleLogout}
+            title="Sign out of Super Admin"
+          >
+            <i className="pi pi-sign-out"></i> Log Out
+          </button>
+        </div>
       </div>
 
       <div className="sa-grid">
@@ -459,6 +471,14 @@ const SuperAdmin = () => {
           </div>
         </section>
       </div>
+
+      <BackupManager
+        mode="super"
+        visible={showBackup}
+        onHide={() => setShowBackup(false)}
+        headers={{ Authorization: `Bearer ${token}` }}
+        onChanged={() => loadSettings(token)}
+      />
     </div>
   );
 };
