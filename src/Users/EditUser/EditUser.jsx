@@ -1,16 +1,17 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from 'primereact/button';
 import { Dialog } from 'primereact/dialog';
 import { InputText } from 'primereact/inputtext';
 import { classNames } from 'primereact/utils';
 import axios from 'axios';
-import { nameKey, findDuplicateName, findPhoneOwner, phoneKey, DUP_NAME_MSG } from '../../utils/nameKey';
+import { nameKey, findDuplicateNameIn, findPhoneOwnerIn, buildUserIndex, phoneKey, DUP_NAME_MSG } from '../../utils/nameKey';
 
 const EditUser = ({ rowData, users = [], onUserUpdated, showError, showSuccess, eventDates = [], dayCount = 0, ensureFolder }) => {
     const [userDialog, setUserDialog] = useState(false);
     const [user, setUser] = useState({ name: '', phone: '', city: '', ...rowData });
     const [submitted, setSubmitted] = useState(false);
     const [editDays, setEditDays] = useState(Array.isArray(rowData.days) ? rowData.days : []);
+    const userIndex = useMemo(() => buildUserIndex(users), [users]);
 
     useEffect(() => {
         setUser({ name: '', phone: '', city: '', ...rowData });
@@ -35,14 +36,14 @@ const EditUser = ({ rowData, users = [], onUserUpdated, showError, showSuccess, 
     const daysValid = dayCount > 0 ? editDays.length === dayCount : editDays.length >= 1;
     const selfId = user.id || user._id;
     const dupUser = nameKey(user.name) !== nameKey(rowData.name)
-        ? findDuplicateName(user.name, users, selfId)
+        ? findDuplicateNameIn(user.name, userIndex, selfId)
         : null;
     const nameDup = !!dupUser;
     const [phoneWarn, setPhoneWarn] = useState(null);
 
     const confirmPhone = () => {
         if (phoneKey(user.phone) === phoneKey(rowData.phone)) return Promise.resolve(true);
-        const owner = findPhoneOwner(user.phone, users, selfId);
+        const owner = findPhoneOwnerIn(user.phone, userIndex, selfId);
         if (!owner) return Promise.resolve(true);
         return new Promise(resolve => setPhoneWarn({ text: `Mobile ${user.phone.trim()} is already used by "${owner.name}".`, resolve }));
     };

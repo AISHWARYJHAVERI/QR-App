@@ -1,11 +1,11 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { Button } from 'primereact/button';
 import { Dialog } from 'primereact/dialog';
 import { InputText } from 'primereact/inputtext';
 import { classNames } from 'primereact/utils';
 import axios from 'axios';
 import PrintQROptions from '../../components/PrintQROptions';
-import { nameKey, parseName, sameName, isDuplicateName, findDuplicateName, nextFamilyNumber, findPhoneOwner, phoneKey, DUP_NAME_MSG } from '../../utils/nameKey';
+import { nameKey, parseName, sameName, findDuplicateNameIn, nextFamilyNumberIn, findPhoneOwnerIn, buildUserIndex, phoneKey, DUP_NAME_MSG } from '../../utils/nameKey';
 import { buildQRData } from '../../utils/qrDates';
 
 const AddUser = ({ users = [], onUserAdded, showError, showSuccess, inline = false, eventDates = [], defaultDays = [], group = '', groupPlanned = 0, groupSaved = 0, ensureFolder }) => {
@@ -21,6 +21,7 @@ const AddUser = ({ users = [], onUserAdded, showError, showSuccess, inline = fal
     const [user, setUser] = useState(emptyUser);
     const [submitted, setSubmitted] = useState(false);
     const [userDays, setUserDays] = useState(defaultDays || []);
+    const userIndex = useMemo(() => buildUserIndex(users), [users]);
 
     const dayCountRequired = !group && Array.isArray(defaultDays) ? defaultDays.length : 0;
 
@@ -78,10 +79,10 @@ const AddUser = ({ users = [], onUserAdded, showError, showSuccess, inline = fal
     const isDaysValid = (days) => dayCountRequired > 0 ? days.length === dayCountRequired : days.length >= 1;
     const daysValid = isDaysValid(userDays);
 
-    const groupStart = group ? Math.max(nextFamilyNumber(group, users), 1) : 0;
+    const groupStart = group ? Math.max(nextFamilyNumberIn(group, userIndex), 1) : 0;
     const baseName = group || user.name.trim();
     const familyStart = !group && familyCount > 1 && baseName && parseName(baseName).num === null
-        ? nextFamilyNumber(baseName, users)
+        ? nextFamilyNumberIn(baseName, userIndex)
         : 0;
     const firstName = group
         ? (user.name.trim() || `${group} ${groupStart}`)
@@ -131,7 +132,7 @@ const AddUser = ({ users = [], onUserAdded, showError, showSuccess, inline = fal
 
     const nameDupAt = (i, members) => {
         if (!nameKey(members[i].name)) return false;
-        if (isDuplicateName(members[i].name, users)) return true;
+        if (findDuplicateNameIn(members[i].name, userIndex)) return true;
         return members.some((o, j) => j !== i && sameName(o.name, members[i].name));
     };
 
@@ -141,7 +142,7 @@ const AddUser = ({ users = [], onUserAdded, showError, showSuccess, inline = fal
         const lines = [];
         const seen = new Set();
         members.forEach(m => {
-            const owner = findPhoneOwner(m.phone, users);
+            const owner = findPhoneOwnerIn(m.phone, userIndex);
             const key = phoneKey(m.phone);
             if (owner && !seen.has(key)) {
                 seen.add(key);
@@ -210,7 +211,7 @@ const AddUser = ({ users = [], onUserAdded, showError, showSuccess, inline = fal
                     : 'Select at least 1 day.');
                 return;
             }
-            const dupUser = findDuplicateName(user.name, users);
+            const dupUser = findDuplicateNameIn(user.name, userIndex);
             if (dupUser) {
                 showError(`"${user.name.trim()}" matches "${dupUser.name}". ${DUP_NAME_MSG}`);
                 return;
@@ -244,7 +245,7 @@ const AddUser = ({ users = [], onUserAdded, showError, showSuccess, inline = fal
         }
         const dup = members.findIndex((_, i) => nameDupAt(i, members));
         if (dup >= 0) {
-            const match = findDuplicateName(members[dup].name, users);
+            const match = findDuplicateNameIn(members[dup].name, userIndex);
             showError(`Member ${members[dup]._i + 1} "${members[dup].name.trim()}"${match ? ` matches "${match.name}".` : ' is repeated.'} ${DUP_NAME_MSG}`);
             return;
         }
@@ -259,16 +260,20 @@ const AddUser = ({ users = [], onUserAdded, showError, showSuccess, inline = fal
             }
         }
         let saved = 0;
-        for (const m of members) {
-            try {
-                const response = await axios.post('/users', {
+        try {
+            const response = await axios.post('/users/bulk', {
+                users: members.map(m => ({
                     name: m.name.trim(), phone: m.phone.trim(), city: m.city.trim(), days: [...m.days], group
-                });
-                onUserAdded(response.data);
-                saved++;
-            } catch (error) {
-                showError(serverError(error, `Error creating ${m.name}`));
-            }
+                }))
+            });
+            const created = response.data?.users || [];
+            saved = created.length;
+            if (created.length) onUserAdded(created);
+            (response.data?.skipped || []).slice(0, 3).forEach((item) => {
+                showError(item.error || `Could not save ${item.name}`);
+            });
+        } catch (error) {
+            showError(serverError(error, 'Error creating users'));
         }
         if (saved > 0) showSuccess(`${saved} member${saved > 1 ? 's' : ''} saved`);
         if (saved === members.length) {
@@ -587,7 +592,7 @@ const AddUser = ({ users = [], onUserAdded, showError, showSuccess, inline = fal
                             <label htmlFor="name" className="font-bold">Full Name</label>
                             <InputText id="name" value={user.name} onChange={(e) => onInputChange(e, 'name')} required autoFocus className={classNames({ 'p-invalid': submitted && !user.name })} />
                             {submitted && !user.name && <small className="p-error">Name is required.</small>}
-                            {isDuplicateName(user.name, users) && <small className="p-error">{DUP_NAME_MSG}</small>}
+                            {findDuplicateNameIn(user.name, userIndex) && <small className="p-error">{DUP_NAME_MSG}</small>}
                         </div>
                         <div className="field">
                             <label htmlFor="phone" className="font-bold">Mobile Number</label>

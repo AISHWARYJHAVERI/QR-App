@@ -53,6 +53,61 @@ router.post('/', async (req, res) => {
   }
 });
 
+// Bulk add for family/group entry: one request and one name scan for the whole
+// batch instead of one round trip per member. Invalid rows are skipped so the
+// rest of the batch still saves, matching the previous per-member behaviour.
+router.post('/bulk', async (req, res) => {
+  try {
+    const incoming = Array.isArray(req.body?.users) ? req.body.users : [];
+    if (!incoming.length) return res.json({ users: [], skipped: [] });
+    if (incoming.length > 100) return res.status(400).json({ error: 'Too many users in one request' });
+
+    const existing = await User.find({}, { name: 1 }).lean();
+    const known = existing.map(item => parseName(item.name));
+    const skipped = [];
+    const docs = [];
+
+    for (const raw of incoming) {
+      const name = String(raw?.name || '').trim();
+      const parsed = parseName(name);
+      if (!parsed.compact) {
+        skipped.push({ name, error: 'Name is required' });
+        continue;
+      }
+      const duplicate = known.some(q => !!q.compact && q.num === parsed.num
+        && (q.compact === parsed.compact || q.sorted === parsed.sorted));
+      if (duplicate) {
+        skipped.push({ name, error: DUP_ERROR(name).error });
+        continue;
+      }
+      known.push(parsed);
+      docs.push({
+        name,
+        phone: String(raw.phone || ''),
+        city: String(raw.city || ''),
+        days: Array.isArray(raw.days) ? raw.days.map(Number) : [],
+        group: String(raw.group || ''),
+      });
+    }
+
+    let users = [];
+    if (docs.length) {
+      try {
+        users = await User.insertMany(docs, { ordered: false });
+      } catch (err) {
+        users = err.insertedDocs || [];
+        for (const failure of err.writeErrors || []) {
+          skipped.push({ name: docs[failure.index]?.name || '', error: failure.errmsg || 'Could not save user' });
+        }
+        if (!users.length && !(err.writeErrors || []).length) throw err;
+      }
+    }
+    res.status(201).json({ users, skipped });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 router.put('/:id', async (req, res) => {
   try {
     const { _id, id, ...updateData } = req.body;

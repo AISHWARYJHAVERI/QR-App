@@ -82,3 +82,47 @@ export const findPhoneOwner = (phone, users = [], excludeId) => {
         return phoneKey(u.phone) === key;
     }) || null;
 };
+
+// Pre-parsed user index. Forms with many members reused the same 760 names on
+// every keystroke; this parses each user once and keeps the checks identical.
+export const buildUserIndex = (users = []) => users.map((user) => ({
+    user,
+    parsed: parseName(user.name),
+    phone: phoneKey(user.phone),
+}));
+
+export const findDuplicateNameIn = (name, index = [], excludeId) => {
+    const p = parseName(name);
+    if (!p.compact) return null;
+    const hit = index.find((item) => {
+        const id = item.user.id || item.user._id;
+        if (excludeId && id === excludeId) return false;
+        const q = item.parsed;
+        return !!q.compact && q.num === p.num && (q.compact === p.compact || q.sorted === p.sorted);
+    });
+    return hit ? hit.user : null;
+};
+
+export const nextFamilyNumberIn = (baseName, index = []) => {
+    const p = parseName(baseName);
+    if (!p.compact) return 0;
+    let found = false;
+    let max = 0;
+    index.forEach(({ parsed: q }) => {
+        if (!q.compact || (q.compact !== p.compact && q.sorted !== p.sorted)) return;
+        found = true;
+        if (q.num !== null && q.num > max) max = q.num;
+    });
+    return found ? max + 1 : 0;
+};
+
+export const findPhoneOwnerIn = (phone, index = [], excludeId) => {
+    const key = phoneKey(phone);
+    if (key.length < 6) return null;
+    const hit = index.find((item) => {
+        const id = item.user.id || item.user._id;
+        if (excludeId && id === excludeId) return false;
+        return item.phone === key;
+    });
+    return hit ? hit.user : null;
+};
