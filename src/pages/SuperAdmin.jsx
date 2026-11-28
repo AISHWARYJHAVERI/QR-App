@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { buildQRData, buildQRImageUrl, DEFAULT_QR_TIMES } from '../utils/qrDates';
 import { printQRCards } from '../utils/printQR';
-import BackupManager from '../components/BackupManager';
 import './SuperAdmin.css';
+
+const BackupManager = lazy(() => import('../components/BackupManager'));
 
 const TOKEN_KEY = 'qr_superadmin_token';
 const DEFAULT_DAYS = ['17', '18', '19', '20'];
@@ -99,7 +100,7 @@ const SuperAdmin = () => {
         const me = await axios.get('/api/super-admin/me', { headers: authHeaders() });
         setUsername(me.data.username);
         setAuthed(true);
-        await loadSettings(token);
+        loadSettings(token).catch(() => {});
       } catch {
         localStorage.removeItem(TOKEN_KEY);
         setToken('');
@@ -472,13 +473,17 @@ const SuperAdmin = () => {
         </section>
       </div>
 
-      <BackupManager
-        mode="super"
-        visible={showBackup}
-        onHide={() => setShowBackup(false)}
-        headers={{ Authorization: `Bearer ${token}` }}
-        onChanged={() => loadSettings(token)}
-      />
+      {showBackup ? (
+        <Suspense fallback={null}>
+          <BackupManager
+            mode="super"
+            visible
+            onHide={() => setShowBackup(false)}
+            headers={{ Authorization: `Bearer ${token}` }}
+            onChanged={() => loadSettings(token)}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 };

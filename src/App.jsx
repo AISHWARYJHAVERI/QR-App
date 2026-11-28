@@ -1,18 +1,18 @@
-import { useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { Routes, Route, Link, useNavigate, useLocation } from 'react-router-dom';
 import { Toast } from 'primereact/toast';
 import axios from 'axios';
 import { setAdminToken } from './utils/adminAuth';
 import './App.css';
 import './pages/Pages.css';
-import Users from "./Users/Users";
-import Features from './pages/Features';
-import Solutions from './pages/Solutions';
-import Developer from './pages/Developer';
-import About from './pages/About';
-import Contact from './pages/Contact';
-import MoltenMetal from './components/MoltenMetal';
-import SuperAdmin from './pages/SuperAdmin';
+const Users = lazy(() => import('./Users/Users'));
+const Features = lazy(() => import('./pages/Features'));
+const Solutions = lazy(() => import('./pages/Solutions'));
+const Developer = lazy(() => import('./pages/Developer'));
+const About = lazy(() => import('./pages/About'));
+const Contact = lazy(() => import('./pages/Contact'));
+const MoltenMetal = lazy(() => import('./components/MoltenMetal'));
+const SuperAdmin = lazy(() => import('./pages/SuperAdmin'));
 
 function App() {
   const navigate = useNavigate();
@@ -149,7 +149,7 @@ function App() {
 
   useEffect(() => {
     const keepAlive = setInterval(() => {
-      axios.get('/').catch(() => {});
+      axios.get('/api/health').catch(() => {});
     }, 4 * 60 * 1000);
     return () => clearInterval(keepAlive);
   }, []);
@@ -320,6 +320,7 @@ function App() {
   return (
     <div className="App" style={{ position: 'relative' }}>
       <div style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', zIndex: 0, pointerEvents: 'none', overflow: 'hidden' }}>
+        <Suspense fallback={null}>
         <MoltenMetal
           color1="#5227FF"
           color2="#FF9FFC"
@@ -340,6 +341,7 @@ function App() {
           mouseStrength={0.3}
           opacity={1.0}
         />
+        </Suspense>
       </div>
       <Toast ref={appToast} />
       
@@ -393,6 +395,7 @@ function App() {
         </div>
       </header>
 
+      <Suspense fallback={<div className="route-loading">Loading…</div>}>
       <Routes>
         <Route path="/" element={
           <>
@@ -421,6 +424,7 @@ function App() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/super-admin" element={<SuperAdmin />} />
       </Routes>
+      </Suspense>
 
       <footer className="footer-brand-section">
         <div className="footer-brand-text">aishwary jhaveri</div>

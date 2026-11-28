@@ -5,7 +5,7 @@ const router = Router();
 
 router.get('/', async (req, res) => {
   try {
-    const sessions = await CommitteeSession.find().sort({ createdAt: -1 });
+    const sessions = await CommitteeSession.find().sort({ createdAt: -1 }).lean();
     res.json(sessions);
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -4,6 +4,7 @@ const SCANNER_API = (process.env.SCANNER_API_URL || 'https://qr-scan-rho-green.v
 export const readScannerWindow = async () => {
   const response = await fetch(`${SCANNER_API}/api/internal/read-window`, {
     headers: { 'x-sync-key': SYNC_KEY },
+    signal: AbortSignal.timeout(4000),
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'Could not read scanner settings');
@@ -17,6 +18,7 @@ export const syncScannerWindow = async ({ days, month, year, times, permissions 
       'Content-Type': 'application/json',
       'x-sync-key': SYNC_KEY,
     },
+    signal: AbortSignal.timeout(4000),
     body: JSON.stringify({
       days,
       ...(month !== undefined ? { month } : {}),
