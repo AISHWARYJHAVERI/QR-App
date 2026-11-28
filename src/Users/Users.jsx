@@ -73,6 +73,25 @@ function Users({ isLoggedIn }) {
     const folderTriggerRef = useRef(null);
     const [ddStyle, setDdStyle] = useState({});
 
+    const usersRef = useRef(users);
+    const cacheTimer = useRef(null);
+    useEffect(() => { usersRef.current = users; }, [users]);
+    // Coalesce cache writes: adding a family used to stringify the whole user
+    // list once per member and freeze the page.
+    const scheduleCacheWrite = () => {
+        if (cacheTimer.current) clearTimeout(cacheTimer.current);
+        cacheTimer.current = setTimeout(() => {
+            try { localStorage.setItem('users_cache', JSON.stringify(usersRef.current)); } catch { }
+            cacheTimer.current = null;
+        }, 250);
+    };
+    useEffect(() => () => {
+        if (cacheTimer.current) {
+            clearTimeout(cacheTimer.current);
+            try { localStorage.setItem('users_cache', JSON.stringify(usersRef.current)); } catch { }
+        }
+    }, []);
+
     useEffect(() => { showSelectionRef.current = showSelection; }, [showSelection]);
 
     const [activeFolder, setActiveFolder] = useState(null);
@@ -232,7 +251,7 @@ function Users({ isLoggedIn }) {
         try {
             const response = await axios.get('/users');
             setUsers(response.data);
-            localStorage.setItem('users_cache', JSON.stringify(response.data));
+            scheduleCacheWrite();
         } catch (error) {
             console.error("Error fetching data: ", error);
             if (!localStorage.getItem('users_cache')) {
@@ -289,10 +308,10 @@ function Users({ isLoggedIn }) {
         toast.current?.show({ severity: 'success', summary: 'Successful', detail, life: 3000 });
     };
 
-    const handleUserAdded = (newUser) => {
-        const updated = [...users, newUser];
-        setUsers(updated);
-        localStorage.setItem('users_cache', JSON.stringify(updated));
+    const handleUserAdded = (added) => {
+        const list = Array.isArray(added) ? added : [added];
+        setUsers(prev => [...prev, ...list]);
+        scheduleCacheWrite();
     };
 
     const handleUserUpdated = (updatedUser) => {
@@ -304,7 +323,7 @@ function Users({ isLoggedIn }) {
             const _users = [...users];
             _users[index] = updatedUser;
             setUsers(_users);
-            localStorage.setItem('users_cache', JSON.stringify(_users));
+            scheduleCacheWrite();
         }
         if (prev && prevDays !== newDays) {
             setReprintItems([{ ...updatedUser }]);
@@ -314,7 +333,7 @@ function Users({ isLoggedIn }) {
     const handleUserDeleted = (deletedUserId) => {
         const updated = users.filter(u => u.id !== deletedUserId);
         setUsers(updated);
-        localStorage.setItem('users_cache', JSON.stringify(updated));
+        scheduleCacheWrite();
     };
 
     const createImportBackup = async () => {
