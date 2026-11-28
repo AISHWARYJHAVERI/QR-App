@@ -8,7 +8,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) { resolve(); return; }
 
-    const CARDS_PER_PAGE = 9; // 3 columns x 3 rows on A4 portrait
+    const CARDS_PER_PAGE = 21; // 7 columns x 3 rows on A3 landscape
     const pages = [];
     for (let i = 0; i < items.length; i += CARDS_PER_PAGE) {
       pages.push(items.slice(i, i + CARDS_PER_PAGE));
@@ -24,19 +24,19 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
         eventDates
       })).join('');
 
-      return `<div class="a4-sheet"><div class="grid-container">${cardsHtml}</div></div>`;
+      return `<div class="a3-sheet"><div class="grid-container">${cardsHtml}</div></div>`;
     }).join('\n');
 
     const html = `<!DOCTYPE html>
 <html>
 <head>
-  <title>Print QR - A4</title>
+  <title>Print QR - A3</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Shruti&family=Rasa:wght@600;700;800&display=swap" rel="stylesheet">
   <style>
     @page {
-      size: A4 portrait;
+      size: A3 landscape;
       margin: 0;
     }
     * {
@@ -51,10 +51,10 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       print-color-adjust: exact;
       margin: 0;
     }
-    .a4-sheet {
-      width: 210mm;
+    .a3-sheet {
+      width: 420mm;
       height: 297mm;
-      padding: 8mm 6mm;
+      padding: 16.5mm 12mm;
       box-sizing: border-box;
       page-break-after: always;
       break-after: page;
@@ -64,21 +64,38 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       margin: 0 auto;
       position: relative;
     }
-    .a4-sheet:last-child {
+    .a3-sheet:last-child {
       page-break-after: auto;
       break-after: auto;
     }
     .grid-container {
       display: grid;
-      grid-template-columns: repeat(3, 58mm);
-      grid-gap: 5mm 5mm;
+      grid-template-columns: repeat(7, 54mm);
+      grid-auto-rows: 86mm;
+      grid-gap: 3mm 3mm;
       justify-content: center;
       align-content: start;
       width: 100%;
     }
+    .card-slot {
+      position: relative;
+      width: 54mm;
+      height: 86mm;
+      box-sizing: border-box;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    /* Dashed guide sits in the middle of the 3mm gap between cards. */
+    .card-slot::after {
+      content: '';
+      position: absolute;
+      inset: -1.5mm;
+      border: 1px dashed #9ca3af;
+      pointer-events: none;
+    }
     .card {
-      width: 58mm;
-      height: 87mm;
+      width: 54mm;
+      height: 86mm;
       background: #FFFDF9; /* Light elegant cream background */
       border: 1.5px solid #800020; /* Dark maroon border */
       border-radius: 6px;
@@ -259,6 +276,7 @@ const buildDaysHtml = (days, eventDates) => {
 
 const buildCardHtml = ({ qrImageUrl, name, city, days, group, eventDates = [] }) => {
   return `
+  <div class="card-slot">
   <div class="card">
     <div class="card-header-banner">
       <img src="${HEADER_BANNER_BASE64}" alt="શ્રી પાટણ વિશા શ્રીમાળી સોની જ્ઞાતિ - પાટણ" />
@@ -275,6 +293,7 @@ const buildCardHtml = ({ qrImageUrl, name, city, days, group, eventDates = [] })
     <div class="card-footer">
       <div class="footer-author">Developed by Aishwary Jhaveri : +91 8160682897</div>
     </div>
+  </div>
   </div>`;
 };
 
