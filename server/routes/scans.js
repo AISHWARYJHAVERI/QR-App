@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import Scan from '../models/Scan.js';
+import { requireSuperAdmin } from '../middleware/superAdmin.js';
 
 const router = Router();
 
@@ -163,6 +164,16 @@ router.get('/analytics', async (req, res) => {
       uniqueQRs: stats.uniqueQRs.length,
       totalScanners: stats.totalScanners.filter(Boolean).length,
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE /api/scans/all/clear — super admin only. Clears scan records only.
+router.delete('/all/clear', requireSuperAdmin, async (req, res) => {
+  try {
+    const result = await Scan.deleteMany({});
+    res.json({ message: `${result.deletedCount} scans cleared` });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
