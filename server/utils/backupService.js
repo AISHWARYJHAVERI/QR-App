@@ -184,6 +184,7 @@ export const loadSnapshot = async (id) => {
 
 const mergeCollection = async ({ Model, records, timeField = 'updatedAt' }) => {
   const result = { inserted: 0, updated: 0, skipped: 0 };
+  const prepared = [];
   for (const raw of records || []) {
     const id = normId(raw._id);
     if (!id || !mongoose.Types.ObjectId.isValid(id)) {
@@ -194,29 +195,44 @@ const mergeCollection = async ({ Model, records, timeField = 'updatedAt' }) => {
     delete value._id;
     delete value.id;
     delete value.__v;
+    prepared.push({ id, value });
+  }
+  if (!prepared.length) return result;
 
-    const existing = await Model.findById(id).lean();
-    if (!existing) {
-      try {
-        await Model.create({ ...value, _id: new mongoose.Types.ObjectId(id) });
-        result.inserted += 1;
-      } catch {
-        result.skipped += 1;
-      }
+  const ids = prepared.map(item => new mongoose.Types.ObjectId(item.id));
+  const existingDocs = await Model.find({ _id: { $in: ids } }).lean();
+  const existing = new Map(existingDocs.map(doc => [normId(doc._id), doc]));
+  const operations = [];
+
+  for (const item of prepared) {
+    const current = existing.get(item.id);
+    if (!current) {
+      operations.push({ insertOne: { document: { ...item.value, _id: new mongoose.Types.ObjectId(item.id) } } });
+      result.inserted += 1;
       continue;
     }
-
-    const backupTime = new Date(value[timeField] || value.updatedAt || 0).getTime() || 0;
-    const currentTime = new Date(existing[timeField] || existing.updatedAt || 0).getTime() || 0;
+    const backupTime = new Date(item.value[timeField] || item.value.updatedAt || 0).getTime() || 0;
+    const currentTime = new Date(current[timeField] || current.updatedAt || 0).getTime() || 0;
     if (backupTime <= currentTime) {
       result.skipped += 1;
       continue;
     }
-    try {
-      await Model.updateOne({ _id: id }, { $set: value });
-      result.updated += 1;
-    } catch {
-      result.skipped += 1;
+    operations.push({ updateOne: { filter: { _id: item.id }, update: { $set: item.value } } });
+    result.updated += 1;
+  }
+
+  if (!operations.length) return result;
+  try {
+    await Model.bulkWrite(operations, { ordered: false });
+  } catch {
+    for (const operation of operations) {
+      try {
+        if (operation.insertOne) await Model.create(operation.insertOne.document);
+        else await Model.updateOne(operation.updateOne.filter, operation.updateOne.update);
+      } catch {
+        if (operation.insertOne) result.inserted -= 1;
+        else result.updated -= 1;
+      }
     }
   }
   return result;
