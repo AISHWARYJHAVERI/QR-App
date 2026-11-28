@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { DataTable } from 'primereact/datatable';
 import { Column } from 'primereact/column';
@@ -14,12 +14,13 @@ import AddUser from './AddUser/AddUser';
 import EditUser from './EditUser/EditUser';
 import DeleteUser from './DeleteUser/DeleteUser';
 import GenerateQR from './GenerateQR/GenerateQR';
-import ImportExcel from './ImportExcel/ImportExcel';
-import Admins from '../Admins/Admins';
-import ScanAnalytics from './ScanAnalytics/ScanAnalytics';
-import PrintQROptions from '../components/PrintQROptions';
-import BackupManager from '../components/BackupManager';
 import { adminAuthHeaders } from '../utils/adminAuth';
+
+const ImportExcel = lazy(() => import('./ImportExcel/ImportExcel'));
+const Admins = lazy(() => import('../Admins/Admins'));
+const ScanAnalytics = lazy(() => import('./ScanAnalytics/ScanAnalytics'));
+const PrintQROptions = lazy(() => import('../components/PrintQROptions'));
+const BackupManager = lazy(() => import('../components/BackupManager'));
 
 const paginatorTemplate = {
     layout: 'FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink CurrentPageReport',
@@ -373,7 +374,7 @@ function Users({ isLoggedIn }) {
                 const reasons = skipped.slice(0, 5).map(s => `${s.name || 'Unnamed'}: ${s.reason}`).join('; ');
                 showError(`Skipped ${skippedCount} row${skippedCount > 1 ? 's' : ''} — ${reasons}${skippedCount > 5 ? ` (+${skippedCount - 5} more)` : ''}`);
             }
-            await createImportBackup();
+            createImportBackup();
         } catch {
             showError('Error importing users.');
         }
@@ -660,14 +661,16 @@ function Users({ isLoggedIn }) {
                         <i className="pi pi-database me-1"></i> Users Backup
                     </button>
                 ) : null}
-                <ImportExcel
-                    onImported={handleImported}
-                    onRouteImport={handleRouteImport}
-                    users={users}
-                    eventDates={eventDates}
-                    showError={showError}
-                    showSuccess={showSuccess}
-                />
+                <Suspense fallback={null}>
+                    <ImportExcel
+                        onImported={handleImported}
+                        onRouteImport={handleRouteImport}
+                        users={users}
+                        eventDates={eventDates}
+                        showError={showError}
+                        showSuccess={showSuccess}
+                    />
+                </Suspense>
                 <span className="p-input-icon-left">
                     <i className="pi pi-search" />
                     <InputText type="search" onInput={(e) => setGlobalFilter(e.target.value)} placeholder="Search..." className="p-inputtext-sm" />
@@ -857,40 +860,48 @@ function Users({ isLoggedIn }) {
                         </div>
                     </>
                 ) : activeTab === 'analytics' ? (
-                    <ScanAnalytics />
+                    <Suspense fallback={null}><ScanAnalytics /></Suspense>
                 ) : (
-                    <Admins showError={showError} showSuccess={showSuccess} />
+                    <Suspense fallback={null}><Admins showError={showError} showSuccess={showSuccess} /></Suspense>
                 )}
             </div>
 
-            <PrintQROptions
-                visible={printDialogVisible}
-                onHide={(action) => {
-                    setPrintFolder(null);
-                    setPrintDialogVisible(false);
-                    setReprintItems([]);
-                    if (action === true || action === 'selected' || action === 'all' || action === 'committee') {
-                        setShowSelection(false);
-                        setSelectedUsers([]);
-                    }
-                }}
-                currentItem={printCurrentItem}
-                selectedItems={reprintItems.length > 0 ? reprintItems : (showSelection ? selectedUsers : [])}
-                type="U"
-                fetchAllUrl="/users"
-                allItems={printFolder ? folderMembers(printFolder) : (isFolderView ? displayData : undefined)}
-                committeeItems={isFolderView && activeFolder ? displayData : []}
-                committeeDisabled={!isFolderView}
-                eventDates={eventDates}
-            />
+            {printDialogVisible ? (
+                <Suspense fallback={null}>
+                    <PrintQROptions
+                        visible={printDialogVisible}
+                        onHide={(action) => {
+                            setPrintFolder(null);
+                            setPrintDialogVisible(false);
+                            setReprintItems([]);
+                            if (action === true || action === 'selected' || action === 'all' || action === 'committee') {
+                                setShowSelection(false);
+                                setSelectedUsers([]);
+                            }
+                        }}
+                        currentItem={printCurrentItem}
+                        selectedItems={reprintItems.length > 0 ? reprintItems : (showSelection ? selectedUsers : [])}
+                        type="U"
+                        fetchAllUrl="/users"
+                        allItems={printFolder ? folderMembers(printFolder) : (isFolderView ? displayData : undefined)}
+                        committeeItems={isFolderView && activeFolder ? displayData : []}
+                        committeeDisabled={!isFolderView}
+                        eventDates={eventDates}
+                    />
+                </Suspense>
+            ) : null}
 
-            <BackupManager
-                mode="users"
-                visible={showBackup && isLoggedIn}
-                onHide={() => setShowBackup(false)}
-                headers={adminAuthHeaders()}
-                onChanged={handleImported}
-            />
+            {showBackup && isLoggedIn ? (
+                <Suspense fallback={null}>
+                    <BackupManager
+                        mode="users"
+                        visible
+                        onHide={() => setShowBackup(false)}
+                        headers={adminAuthHeaders()}
+                        onChanged={handleImported}
+                    />
+                </Suspense>
+            ) : null}
 
             {folderMissing && (
                 <div className="type-picker-overlay" onClick={cancelFolderMissing}>

@@ -12,4 +12,6 @@ userSchema.virtual('id').get(function () {
   return this._id.toString();
 });
 
+userSchema.index({ createdAt: -1 });
+
 export default mongoose.model('User', userSchema);

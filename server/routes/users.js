@@ -36,7 +36,7 @@ const DUP_ERROR = (name) => ({ error: `"${String(name).trim()}": Name already us
 
 router.get('/', async (req, res) => {
   try {
-    const users = await User.find().sort({ createdAt: -1 });
+    const users = await User.find().sort({ createdAt: -1 }).lean();
     res.json(users);
   } catch (err) {
     res.status(500).json({ error: err.message });

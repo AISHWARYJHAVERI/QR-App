@@ -7,16 +7,12 @@ import './index.css'
 import App from './App.jsx'
 
 axios.defaults.baseURL = 'https://qr-app-api.vercel.app'
-axios.defaults.timeout = 15000
+axios.defaults.timeout = 10000
 
 axiosRetry(axios, {
-  retries: 2,
-  retryDelay: (retryCount) => retryCount * 1000,
-  retryCondition: (error) => {
-    return axiosRetry.isNetworkOrIdempotentRequestError(error) ||
-           error.code === 'ECONNABORTED' ||
-           (error.response && error.response.status >= 500)
-  }
+  retries: 1,
+  retryDelay: () => 250,
+  retryCondition: (error) => axiosRetry.isNetworkOrIdempotentRequestError(error)
 })
 
 createRoot(document.getElementById('root')).render(

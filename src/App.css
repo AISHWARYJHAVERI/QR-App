@@ -1090,6 +1090,15 @@
   height: auto !important;
 }
 
+.route-loading {
+  min-height: 40vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #94a3b8;
+  font-size: 0.9rem;
+}
+
 @media (max-width: 400px) {
   .admin-name {
     display: none;

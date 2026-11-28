@@ -20,4 +20,6 @@ committeeSessionSchema.virtual('id').get(function () {
   return this._id.toString();
 });
 
+committeeSessionSchema.index({ createdAt: -1 });
+
 export default mongoose.model('CommitteeSession', committeeSessionSchema);
