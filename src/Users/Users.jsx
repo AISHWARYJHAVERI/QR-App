@@ -250,7 +250,8 @@ function Users({ isLoggedIn }) {
 
         try {
             const response = await axios.get('/users');
-            setUsers(response.data);
+            const normalizedUsers = (response.data || []).map(u => ({ ...u, id: String(u.id || u._id) }));
+            setUsers(normalizedUsers);
             scheduleCacheWrite();
         } catch (error) {
             console.error("Error fetching data: ", error);
@@ -865,7 +866,7 @@ function Users({ isLoggedIn }) {
                                         setSelectedUsers([e.data]);
                                     }
                                 }}
-                                dataKey="id">
+                                dataKey={(rowData) => String(rowData.id || rowData._id)}>
                                 {showSelection ? (
                                     <Column key="col-select" columnKey="col-select" selectionMode="multiple" headerStyle={{ width: '3.5rem' }} style={{ width: '3.5rem' }} />
                                 ) : null}
