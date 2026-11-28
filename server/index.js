@@ -14,7 +14,7 @@ const app = express();
 const MONGO_URI = process.env.MONGO_URI || 'mongodb+srv://aishwaryzaveri_db_user:RIICoTtU05WsV24f@qr-app.okafjbt.mongodb.net/QRAPP?appName=QR-App';
 
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '25mb' }));
 
 // Lightweight keep-alive/health check. Registered before the DB middleware so
 // uptime cron jobs do not fail during a temporary database issue.
