@@ -8,7 +8,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) { resolve(); return; }
 
-    const CARDS_PER_PAGE = 21; // 7 columns x 3 rows on A3 landscape
+    const CARDS_PER_PAGE = 21; // 7 columns x 3 rows on A3 landscape (52x80mm cards, 3mm gaps)
     const pages = [];
     for (let i = 0; i < items.length; i += CARDS_PER_PAGE) {
       pages.push(items.slice(i, i + CARDS_PER_PAGE));
@@ -54,7 +54,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
     .a3-sheet {
       width: 420mm;
       height: 297mm;
-      padding: 16.5mm 12mm;
+      padding: 25.5mm 19mm;
       box-sizing: border-box;
       page-break-after: always;
       break-after: page;
@@ -70,8 +70,8 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
     }
     .grid-container {
       display: grid;
-      grid-template-columns: repeat(7, 54mm);
-      grid-auto-rows: 86mm;
+      grid-template-columns: repeat(7, 52mm);
+      grid-auto-rows: 80mm;
       grid-gap: 3mm 3mm;
       justify-content: center;
       align-content: start;
@@ -79,8 +79,8 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
     }
     .card-slot {
       position: relative;
-      width: 54mm;
-      height: 86mm;
+      width: 52mm;
+      height: 80mm;
       box-sizing: border-box;
       page-break-inside: avoid;
       break-inside: avoid;
@@ -94,8 +94,8 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       pointer-events: none;
     }
     .card {
-      width: 54mm;
-      height: 86mm;
+      width: 52mm;
+      height: 80mm;
       background: #FFFDF9; /* Light elegant cream background */
       border: 1.5px solid #800020; /* Dark maroon border */
       border-radius: 6px;
