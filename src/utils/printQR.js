@@ -119,7 +119,7 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
       width: 100%;
       background: #ffffff;
       border-bottom: 1.5px solid #800020;
-      padding: 0.45mm 0.8mm 0.45mm 0.8mm;
+      padding: 0.7mm 0.8mm 0.7mm 0.8mm;
       text-align: center;
       box-sizing: border-box;
       line-height: 0;
@@ -131,7 +131,7 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
     .card-header-banner img {
       width: 100%;
       height: auto;
-      max-height: 12.2mm;
+      max-height: 11mm;
       display: block;
       object-fit: contain;
       image-rendering: auto;
@@ -158,14 +158,14 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
       box-shadow: 0 1px 2px rgba(128, 0, 32, 0.08);
     }
     .qr-wrap img {
-      width: 27mm;
-      height: 27mm;
+      width: 28mm;
+      height: 28mm;
       display: block;
       image-rendering: crisp-edges;
       image-rendering: pixelated;
     }
     .person-name {
-      font-size: 12px;
+      font-size: 12.5px;
       font-weight: 800;
       color: #800020; /* Dark maroon tone */
       text-align: center;
