@@ -114,7 +114,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       width: 100%;
       background: #ffffff;
       border-bottom: 1.5px solid #800020;
-      padding: 1.2mm 0.8mm 1mm 0.8mm;
+      padding: 0.6mm 0.9mm 0.5mm 0.9mm;
       text-align: center;
       box-sizing: border-box;
       line-height: 0;
@@ -125,7 +125,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
     .card-header-banner img {
       width: 100%;
       height: auto;
-      max-height: 13.5mm;
+      max-height: 14mm;
       display: block;
       object-fit: contain;
     }
