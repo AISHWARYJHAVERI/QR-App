@@ -1,12 +1,16 @@
-import { HEADER_BANNER_BASE64 } from './qrHeaderBanner';
 import { buildQRData } from './qrDates';
 
 export { buildQRData };
 
-export const printQRCards = ({ items, type, eventDates = [] }) => {
+export const printQRCards = async ({ items, type, eventDates = [] }) => {
+  const printWindow = window.open('', '_blank');
+  if (!printWindow) return;
+
+  printWindow.document.write('<!DOCTYPE html><html><head><title>Preparing Print...</title></head><body style="font-family:sans-serif;padding:24px;color:#334155;">Preparing high-resolution QR cards...</body></html>');
+
+  const { HEADER_BANNER_BASE64 } = await import('./qrHeaderBanner');
+
   return new Promise((resolve) => {
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) { resolve(); return; }
 
     const CARDS_PER_PAGE = 21; // 7 columns x 3 rows on A3 landscape (52x80mm cards, 3mm gaps)
     const pages = [];
@@ -16,6 +20,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
 
     const pagesHtml = pages.map((pageItems) => {
       const cardsHtml = pageItems.map((item) => buildCardHtml({
+        bannerUrl: HEADER_BANNER_BASE64,
         qrImageUrl: buildQRImageUrl(buildQRData(item, type)),
         name: item.name,
         city: item.city,
@@ -128,6 +133,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       max-height: 14mm;
       display: block;
       object-fit: contain;
+      image-rendering: auto;
     }
     .card-body {
       flex: 1;
@@ -153,6 +159,8 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       width: 32mm;
       height: 32mm;
       display: block;
+      image-rendering: crisp-edges;
+      image-rendering: pixelated;
     }
     .person-name {
       font-size: 13px;
@@ -243,7 +251,27 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
   ${pagesHtml}
   <script>
     window.onload = function() {
-      setTimeout(function() { window.print(); }, 300);
+      var imgs = Array.prototype.slice.call(document.images || []);
+      var pending = imgs.filter(function(img) { return !img.complete; });
+      var printed = false;
+      function triggerPrint() {
+        if (printed) return;
+        printed = true;
+        setTimeout(function() { window.print(); }, 250);
+      }
+      if (pending.length === 0) {
+        triggerPrint();
+        return;
+      }
+      var loaded = 0;
+      pending.forEach(function(img) {
+        function onDone() {
+          if (++loaded >= pending.length) triggerPrint();
+        }
+        img.addEventListener('load', onDone);
+        img.addEventListener('error', onDone);
+      });
+      setTimeout(triggerPrint, 4000);
     };
     window.onafterprint = function() {
       window.close();
@@ -252,6 +280,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
 </body>
 </html>`;
 
+    printWindow.document.open();
     printWindow.document.write(html);
     printWindow.document.close();
 
@@ -274,12 +303,12 @@ const buildDaysHtml = (days, eventDates) => {
   return `<div class="person-days"><span class="days-label">Allowed Days</span><div class="days-chips">${chips}</div></div>`;
 };
 
-const buildCardHtml = ({ qrImageUrl, name, city, days, group, eventDates = [] }) => {
+const buildCardHtml = ({ bannerUrl, qrImageUrl, name, city, days, group, eventDates = [] }) => {
   return `
   <div class="card-slot">
   <div class="card">
     <div class="card-header-banner">
-      <img src="${HEADER_BANNER_BASE64}" alt="શ્રી પાટણ વિશા શ્રીમાળી સોની જ્ઞાતિ - પાટણ" />
+      <img src="${bannerUrl}" alt="શ્રી પાટણ વિશા શ્રીમાળી સોની જ્ઞાતિ, પાટણ" />
     </div>
     <div class="card-body">
       <div class="qr-wrap">
@@ -298,5 +327,5 @@ const buildCardHtml = ({ qrImageUrl, name, city, days, group, eventDates = [] })
 };
 
 export const buildQRImageUrl = (qrData) => {
-  return `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(qrData)}&color=050816&bgcolor=ffffff`;
+  return `https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(qrData)}&color=050816&bgcolor=ffffff`;
 };
