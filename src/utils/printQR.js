@@ -114,7 +114,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       width: 100%;
       background: #ffffff;
       border-bottom: 1.5px solid #800020;
-      padding: 1mm 1.5mm;
+      padding: 1.2mm 0.8mm 1mm 0.8mm;
       text-align: center;
       box-sizing: border-box;
       line-height: 0;
