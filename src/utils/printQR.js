@@ -119,10 +119,11 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
       width: 100%;
       background: #ffffff;
       border-bottom: 1.5px solid #800020;
-      padding: 0.6mm 0.9mm 0.5mm 0.9mm;
+      padding: 0.45mm 0.8mm 0.45mm 0.8mm;
       text-align: center;
       box-sizing: border-box;
       line-height: 0;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -130,119 +131,122 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
     .card-header-banner img {
       width: 100%;
       height: auto;
-      max-height: 14mm;
+      max-height: 12.2mm;
       display: block;
       object-fit: contain;
       image-rendering: auto;
     }
     .card-body {
       flex: 1;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       width: 100%;
-      padding: 1.5mm 2mm;
+      padding: 0.8mm 1.5mm;
     }
     .qr-wrap {
       display: flex;
       align-items: center;
       justify-content: center;
       background: #ffffff;
-      padding: 1mm;
+      padding: 0.8mm;
       border-radius: 5px;
       border: 1px solid #e7dfd5;
-      margin-bottom: 1.5mm;
+      margin-bottom: 1mm;
       box-shadow: 0 1px 2px rgba(128, 0, 32, 0.08);
     }
     .qr-wrap img {
-      width: 32mm;
-      height: 32mm;
+      width: 27mm;
+      height: 27mm;
       display: block;
       image-rendering: crisp-edges;
       image-rendering: pixelated;
     }
     .person-name {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 800;
       color: #800020; /* Dark maroon tone */
       text-align: center;
       text-transform: uppercase;
       letter-spacing: 0.02em;
-      line-height: 1.2;
-      margin-bottom: 0.8mm;
-      max-width: 95%;
+      line-height: 1.15;
+      margin-bottom: 0.5mm;
+      max-width: 96%;
       word-break: break-word;
     }
     .person-city {
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
       color: #1e3a8a; /* Rich deep royal navy blue complementing cream and maroon */
       text-align: center;
       text-transform: uppercase;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
+      line-height: 1.15;
     }
     .person-group {
       display: inline-block;
       background: #b91c1c;
       color: #ffffff;
-      font-size: 8px;
+      font-size: 7.5px;
       font-weight: 800;
-      letter-spacing: 0.12em;
-      padding: 0.5mm 2.5mm;
+      letter-spacing: 0.1em;
+      padding: 0.35mm 2mm;
       border-radius: 3px;
-      margin-top: 1mm;
+      margin-bottom: 0.6mm;
     }
     .person-days {
       width: 100%;
       text-align: center;
-      margin-top: 1.2mm;
+      margin-top: 0.8mm;
     }
     .days-label {
       display: block;
-      font-size: 6.5px;
+      font-size: 6px;
       font-weight: 700;
       color: #065f46; /* Deep forest green */
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      margin-bottom: 0.6mm;
+      margin-bottom: 0.4mm;
     }
     .days-chips {
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 0.8mm;
+      gap: 0.7mm;
     }
     .day-chip {
       display: inline-block;
       background: #047857; /* Rich emerald green */
       border: 0.6px solid #065f46;
       color: #ffffff;
-      font-size: 7.5px;
+      font-size: 7px;
       font-weight: 700;
-      padding: 0.5mm 1.5mm;
+      padding: 0.35mm 1.3mm;
       border-radius: 3px;
       letter-spacing: 0.02em;
       box-shadow: 0 0.5px 1.5px rgba(4, 120, 87, 0.2);
     }
     .day-chip b {
-      font-size: 6px;
+      font-size: 5.8px;
       color: #a7f3d0; /* Soft mint highlight */
-      margin-right: 0.6mm;
+      margin-right: 0.5mm;
     }
     .card-footer {
       width: 100%;
+      flex-shrink: 0;
       background: #FAF3E0; /* Warm matching cream tone */
       border-top: 1px solid #d97706;
-      padding: 1.4mm 1.5mm;
+      padding: 1.1mm 1mm;
       text-align: center;
       line-height: 1.2;
     }
     .footer-author {
-      font-size: 7.2px;
-      font-weight: 600;
+      font-size: 6.4px;
+      font-weight: 700;
       color: #78350f; /* Refined contrasting warm tone */
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
       white-space: nowrap;
     }
   </style>
