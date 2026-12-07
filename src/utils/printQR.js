@@ -9,7 +9,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
 
     const bannerUrl = (typeof window !== 'undefined' ? window.location.origin : '') + '/qr-header-banner.png';
     const CARDS_PER_PAGE = 21; // 7 columns x 3 rows on A3 landscape (52x80mm cards, 3mm gaps)
-    const qrSize = items.length > 300 ? 150 : 180; // clear for 28mm print, lighter for bulk
+    const qrSize = items.length > 300 ? 150 : 170;
     const pages = [];
     for (let i = 0; i < items.length; i += CARDS_PER_PAGE) {
       pages.push(items.slice(i, i + CARDS_PER_PAGE));
@@ -32,6 +32,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
     const html = `<!DOCTYPE html>
 <html>
 <head>
+  <meta charset="utf-8" />
   <title>Print QR - A3</title>
   <style>
     @page { size: A3 landscape; margin: 0; }
@@ -118,12 +119,12 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       padding: 0 0.5mm;
     }
     .person-name {
-      font-size: 10pt;
+      font-size: 11pt;
       font-weight: 800;
       color: #0f172a;
       text-align: center;
       line-height: 1.15;
-      margin-bottom: 0.8mm;
+      margin-bottom: 0.6mm;
       max-width: 100%;
       overflow: hidden;
       display: -webkit-box;
@@ -133,12 +134,12 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       padding: 0 0.5mm;
     }
     .person-city {
-      font-size: 7.2pt;
-      font-weight: 600;
-      color: #334155;
+      font-size: 8pt;
+      font-weight: 700;
+      color: #1e293b;
       text-align: center;
       line-height: 1.1;
-      margin-bottom: 1.1mm;
+      margin-bottom: 1mm;
       max-width: 100%;
       overflow: hidden;
       text-overflow: ellipsis;
@@ -154,14 +155,14 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       margin-bottom: 0.2mm;
     }
     .day-circle {
-      width: 4.8mm;
-      height: 4.8mm;
+      width: 5mm;
+      height: 5mm;
       border-radius: 50%;
-      border: 0.7px solid #64748b;
+      border: 0.8px solid #64748b;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 5.5pt;
+      font-size: 5.8pt;
       font-weight: 800;
       color: #334155;
       background: #ffffff;
@@ -178,25 +179,30 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
 <body>
   ${pagesHtml}
   <script>
-    window.onload = function() {
+    (function() {
       var imgs = Array.prototype.slice.call(document.images || []);
-      var pending = imgs.filter(function(img){ return !img.complete; });
+      var total = imgs.length;
+      if (total === 0) { window.print(); return; }
+      var done = 0;
       var printed = false;
       function triggerPrint() {
         if (printed) return;
         printed = true;
-        window.print();
+        setTimeout(function(){ window.print(); }, 150);
       }
-      if (pending.length === 0) { triggerPrint(); return; }
-      var done = 0;
-      function onDone(){ if (++done >= pending.length) triggerPrint(); }
-      pending.forEach(function(img){
+      function onDone() {
+        done++;
+        if (done >= total) triggerPrint();
+      }
+      imgs.forEach(function(img) {
+        if (img.complete) { onDone(); return; }
         img.addEventListener('load', onDone, { once: true });
         img.addEventListener('error', onDone, { once: true });
       });
-      // Safety fallback (if some QR image is slow/offline)
-      setTimeout(triggerPrint, Math.min(45000, 3000 + pending.length * 15));
-    };
+      // Fallback: print after max wait so it never gets stuck.
+      var maxWait = Math.min(30000, 2000 + total * 8);
+      setTimeout(triggerPrint, maxWait);
+    })();
     window.onafterprint = function() { window.close(); };
   </script>
 </body>
@@ -222,7 +228,7 @@ const buildCardHtml = ({ bannerUrl, qrImageUrl, name, city, days, group, eventDa
     </div>
     <div class="card-body">
       <div class="qr-wrap">
-        <img src="${qrImageUrl}" alt="QR Code" loading="eager" decoding="async" width="112" height="112" />
+        <img src="${qrImageUrl}" alt="QR Code" loading="eager" width="112" height="112" />
       </div>
       ${group ? `<div class="person-group">${String(group).toUpperCase()}</div>` : ''}
       <div class="person-name">${name || ''}</div>
@@ -233,8 +239,8 @@ const buildCardHtml = ({ bannerUrl, qrImageUrl, name, city, days, group, eventDa
   </div>`;
 };
 
-export const buildQRImageUrl = (qrData, size = 180) => {
-  const s = Math.max(140, Math.min(220, Math.round(Number(size) || 180)));
+export const buildQRImageUrl = (qrData, size = 170) => {
+  const s = Math.max(140, Math.min(220, Math.round(Number(size) || 170)));
   return `https://api.qrserver.com/v1/create-qr-code/?size=${s}x${s}&data=${encodeURIComponent(qrData)}&color=050816&bgcolor=ffffff&format=png&ecc=M`;
 };
 
