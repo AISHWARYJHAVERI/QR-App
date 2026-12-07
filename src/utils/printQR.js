@@ -266,14 +266,12 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       flex-shrink: 0;
       background: #FAF3E0; /* Warm matching cream tone */
       border-top: 1px solid #d97706;
-      padding: 0.85mm 1.5mm;
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
+      padding: 0.85mm 0.8mm 0.85mm 2.2mm;
+      display: flex;
       align-items: center;
-      gap: 1mm;
     }
     .footer-label {
-      justify-self: start;
+      flex-shrink: 0;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -284,8 +282,11 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       line-height: 1.28;
       letter-spacing: 0.02em;
     }
+    .footer-spacer {
+      flex: 1;
+    }
     .footer-main {
-      justify-self: center;
+      flex-shrink: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -459,11 +460,12 @@ const buildCardHtml = ({ bannerUrl, qrImageUrl, eager = true, name, city, days, 
     </div>
     <div class="card-footer">
       <div class="footer-label"><span>Developed</span><span>by</span></div>
+      <span class="footer-spacer" aria-hidden="true"></span>
       <div class="footer-main">
         <div class="footer-name">Aishwary Jhaveri</div>
         <div class="footer-phone">+91 8160682897</div>
       </div>
-      <span aria-hidden="true"></span>
+      <span class="footer-spacer" aria-hidden="true"></span>
     </div>
   </div>
   </div>`;
