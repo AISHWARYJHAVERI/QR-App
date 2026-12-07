@@ -13,6 +13,7 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
   return new Promise((resolve) => {
 
     const CARDS_PER_PAGE = 21; // 7 columns x 3 rows on A3 landscape (52x80mm cards, 3mm gaps)
+    const qrSize = items.length > 300 ? 160 : 190;
     const pages = [];
     for (let i = 0; i < items.length; i += CARDS_PER_PAGE) {
       pages.push(items.slice(i, i + CARDS_PER_PAGE));
@@ -20,8 +21,8 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
 
     const pagesHtml = pages.map((pageItems) => {
       const cardsHtml = pageItems.map((item) => buildCardHtml({
-        bannerUrl: HEADER_BANNER_BASE64,
-        qrImageUrl: buildQRImageUrl(buildQRData(item, type), items.length > 80 ? 110 : 140),
+        
+        qrImageUrl: buildQRImageUrl(buildQRData(item, type), qrSize),
         name: item.name,
         city: item.city,
         days: item.days,
@@ -253,8 +254,12 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
 </head>
 <body>
   ${pagesHtml}
+  <template id="banner-src" data-src="${HEADER_BANNER_BASE64}"></template>
   <script>
     window.onload = function() {
+      var banner = document.getElementById('banner-src');
+      var bannerUrl = banner ? banner.getAttribute('data-src') : '';
+      if (bannerUrl) { document.querySelectorAll('img.banner-img').forEach(function(img) { img.src = bannerUrl; }); }
       var imgs = Array.prototype.slice.call(document.images || []);
       var pending = imgs.filter(function(img) { return !img.complete; });
       var printed = false;
@@ -275,7 +280,7 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
         img.addEventListener('load', onDone);
         img.addEventListener('error', onDone);
       });
-      setTimeout(triggerPrint, 4000);
+      setTimeout(triggerPrint, 5000);
     };
     window.onafterprint = function() {
       window.close();
@@ -307,12 +312,12 @@ const buildDaysHtml = (days, eventDates) => {
   return `<div class="person-days"><span class="days-label">Allowed Days</span><div class="days-chips">${chips}</div></div>`;
 };
 
-const buildCardHtml = ({ bannerUrl, qrImageUrl, name, city, days, group, eventDates = [] }) => {
+const buildCardHtml = ({  qrImageUrl, name, city, days, group, eventDates = [] }) => {
   return `
   <div class="card-slot">
   <div class="card">
     <div class="card-header-banner">
-      <img src="${bannerUrl}" alt="શ્રી પાટણ વિશા શ્રીમાળી સોની જ્ઞાતિ, પાટણ" />
+      <img class="banner-img" src="" loading="eager" decoding="async" alt="???? ???? ???? ???????? ???? ?????? - ????" />
     </div>
     <div class="card-body">
       <div class="qr-wrap">
