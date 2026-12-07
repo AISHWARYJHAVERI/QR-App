@@ -186,8 +186,8 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       box-shadow: 0 1px 2px rgba(128, 0, 32, 0.08);
     }
     .qr-wrap img {
-      width: 27.5mm;
-      height: 27.5mm;
+      width: 26mm;
+      height: 26mm;
       display: block;
       image-rendering: crisp-edges;
       image-rendering: pixelated;
@@ -266,32 +266,43 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       flex-shrink: 0;
       background: #FAF3E0; /* Warm matching cream tone */
       border-top: 1px solid #d97706;
-      padding: 0.8mm 1mm;
-      text-align: center;
-      line-height: 1.15;
+      padding: 0.8mm 1.8mm;
+      line-height: 1.1;
     }
     .footer-author {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      width: 100%;
+      gap: 1.5mm;
       white-space: nowrap;
     }
     .footer-label {
-      font-size: 5.5px;
+      font-size: 6.2px;
       font-weight: 600;
       color: #92400e;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
+      flex-shrink: 0;
     }
     .footer-name {
-      font-size: 11px;
+      font-size: 13.5px;
       font-weight: 800;
       color: #78350f;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
+      line-height: 1.1;
+      text-align: right;
     }
     .footer-phone {
-      font-size: 10px;
-      font-weight: 800;
+      font-size: 16.5px;
+      font-weight: 900;
       color: #800020;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
       white-space: nowrap;
-      margin-top: 0.25mm;
+      text-align: center;
+      width: 100%;
+      line-height: 1.1;
+      margin-top: 0.35mm;
+      font-variant-numeric: tabular-nums;
     }
   </style>
 </head>
@@ -449,7 +460,7 @@ const buildCardHtml = ({ bannerUrl, qrImageUrl, eager = true, name, city, days, 
       ${buildDaysHtml(days, eventDates)}
     </div>
     <div class="card-footer">
-      <div class="footer-author"><span class="footer-label">Developed by</span> <span class="footer-name">Aishwary Jhaveri</span></div>
+      <div class="footer-author"><span class="footer-label">Developed by</span><span class="footer-name">Aishwary Jhaveri</span></div>
       <div class="footer-phone">+91 8160682897</div>
     </div>
   </div>
