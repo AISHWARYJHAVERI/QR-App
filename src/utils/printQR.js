@@ -186,8 +186,8 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       box-shadow: 0 1px 2px rgba(128, 0, 32, 0.08);
     }
     .qr-wrap img {
-      width: 26mm;
-      height: 26mm;
+      width: 27mm;
+      height: 27mm;
       display: block;
       image-rendering: crisp-edges;
       image-rendering: pixelated;
@@ -267,41 +267,38 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       background: #FAF3E0; /* Warm matching cream tone */
       border-top: 1px solid #d97706;
       padding: 0.8mm 1.8mm;
-      line-height: 1.1;
-    }
-    .footer-author {
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      width: 100%;
+      align-items: center;
       gap: 1.5mm;
-      white-space: nowrap;
     }
     .footer-label {
-      font-size: 6.2px;
-      font-weight: 600;
-      color: #92400e;
-      letter-spacing: 0.01em;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
       flex-shrink: 0;
+      font-size: 6.2px;
+      font-weight: 700;
+      color: #92400e;
+      line-height: 1.25;
+      letter-spacing: 0.02em;
     }
-    .footer-name {
-      font-size: 13.5px;
-      font-weight: 800;
-      color: #78350f;
-      letter-spacing: 0.01em;
-      line-height: 1.1;
-      text-align: right;
+    .footer-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.2;
     }
+    .footer-name,
     .footer-phone {
-      font-size: 16.5px;
-      font-weight: 900;
+      font-size: 11.5px;
+      font-weight: 800;
       color: #800020;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
       white-space: nowrap;
       text-align: center;
-      width: 100%;
-      line-height: 1.1;
-      margin-top: 0.35mm;
       font-variant-numeric: tabular-nums;
     }
   </style>
@@ -460,8 +457,11 @@ const buildCardHtml = ({ bannerUrl, qrImageUrl, eager = true, name, city, days, 
       ${buildDaysHtml(days, eventDates)}
     </div>
     <div class="card-footer">
-      <div class="footer-author"><span class="footer-label">Developed by</span><span class="footer-name">Aishwary Jhaveri</span></div>
-      <div class="footer-phone">+91 8160682897</div>
+      <div class="footer-label"><span>Developed</span><span>by</span></div>
+      <div class="footer-main">
+        <div class="footer-name">Aishwary Jhaveri</div>
+        <div class="footer-phone">+91 8160682897</div>
+      </div>
     </div>
   </div>
   </div>`;
