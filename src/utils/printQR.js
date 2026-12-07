@@ -2,17 +2,12 @@ import { buildQRData } from './qrDates';
 
 export { buildQRData };
 
-export const printQRCards = async ({ items, type, eventDates = [] }) => {
-  const printWindow = window.open('', '_blank');
-  if (!printWindow) return;
-
-  printWindow.document.write('<!DOCTYPE html><html><head><title>Preparing Print...</title></head><body style="font-family:sans-serif;padding:24px;color:#334155;"><h3 style="margin:0 0 8px;">Preparing QR cards...</h3><div id="p">Loading...</div></body></html>');
-  printWindow.document.close();
-
-  const { HEADER_BANNER_BASE64 } = await import('./qrHeaderBanner');
-
+export const printQRCards = ({ items, type, eventDates = [] }) => {
   return new Promise((resolve) => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) { resolve(); return; }
 
+    const bannerUrl = (typeof window !== 'undefined' ? window.location.origin : '') + '/qr-header-banner.png';
     const CARDS_PER_PAGE = 21; // 7 columns x 3 rows on A3 landscape (52x80mm cards, 3mm gaps)
     const qrSize = items.length > 300 ? 150 : 180; // clear for 28mm print, lighter for bulk
     const pages = [];
@@ -22,6 +17,7 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
 
     const pagesHtml = pages.map((pageItems) => {
       const cardsHtml = pageItems.map((item) => buildCardHtml({
+        bannerUrl,
         qrImageUrl: buildQRImageUrl(buildQRData(item, type), qrSize),
         name: item.name,
         city: item.city,
@@ -38,86 +34,56 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
 <head>
   <title>Print QR - A3</title>
   <style>
-    @page {
-      size: A3 landscape;
-      margin: 0;
-    }
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+    @page { size: A3 landscape; margin: 0; }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
       background: #ffffff;
-      font-family: 'Shruti', 'Gujarati Sangam MN', 'Noto Sans Gujarati', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      font-family: 'Shruti', 'Gujarati Sangam MN', 'Noto Sans Gujarati', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
-      margin: 0;
     }
     .a3-sheet {
       width: 420mm;
       height: 297mm;
       padding: 25.5mm 19mm;
-      box-sizing: border-box;
       page-break-after: always;
       break-after: page;
       display: flex;
       justify-content: center;
       align-items: flex-start;
       margin: 0 auto;
-      position: relative;
     }
-    .a3-sheet:last-child {
-      page-break-after: auto;
-      break-after: auto;
-    }
+    .a3-sheet:last-child { page-break-after: auto; break-after: auto; }
     .grid-container {
       display: grid;
       grid-template-columns: repeat(7, 52mm);
       grid-template-rows: repeat(3, 80mm);
       gap: 3mm;
     }
-    .card-slot {
-      width: 52mm;
-      height: 80mm;
-      padding: 0;
-      box-sizing: border-box;
-    }
+    .card-slot { width: 52mm; height: 80mm; }
     .card {
       width: 52mm;
       height: 80mm;
-      border: none;
       border-radius: 2.2mm;
       background: #ffffff;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: flex-start;
-      padding: 0;
-      box-sizing: border-box;
       overflow: hidden;
-      position: relative;
     }
     .card-header-banner {
       width: 100%;
       background: #ffffff;
       border-bottom: 1.5px solid #800020;
-      padding: 0.7mm 0.8mm 0.7mm 0.8mm;
-      text-align: center;
-      box-sizing: border-box;
+      padding: 0.7mm 0.8mm;
       line-height: 0;
     }
     .card-header-banner img {
       width: 100%;
       height: auto;
       display: block;
-      margin: 0 auto;
       object-fit: contain;
-      image-rendering: -webkit-optimize-contrast;
-      image-rendering: crisp-edges;
-      -webkit-backface-visibility: hidden;
-      backface-visibility: hidden;
-      transform: translateZ(0);
     }
     .card-body {
       width: 100%;
@@ -125,9 +91,7 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-start;
       padding: 1.3mm 1.5mm 0.8mm 1.5mm;
-      box-sizing: border-box;
       min-height: 0;
     }
     .qr-wrap {
@@ -139,11 +103,7 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
       margin-top: 0.5mm;
       margin-bottom: 0.8mm;
     }
-    .qr-wrap img {
-      width: 28mm;
-      height: 28mm;
-      display: block;
-    }
+    .qr-wrap img { width: 28mm; height: 28mm; display: block; }
     .person-group {
       font-size: 6.5pt;
       font-weight: 700;
@@ -207,11 +167,7 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
       background: #ffffff;
       line-height: 1;
     }
-    .day-circle.active {
-      background: #16a34a;
-      border-color: #15803d;
-      color: #ffffff;
-    }
+    .day-circle.active { background: #16a34a; border-color: #15803d; color: #ffffff; }
     @media print {
       body { background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .a3-sheet { margin: 0; }
@@ -221,48 +177,25 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
 </head>
 <body>
   ${pagesHtml}
-  <template id="banner-src" data-src="${HEADER_BANNER_BASE64}"></template>
   <script>
     window.onload = function() {
-      var b = document.getElementById('banner-src');
-      var bannerUrl = b ? b.getAttribute('data-src') : '';
-      if (bannerUrl) {
-        document.querySelectorAll('img.banner-img').forEach(function(img){ img.src = bannerUrl; });
-      }
-
-      var imgs = Array.prototype.slice.call(document.querySelectorAll('img.qr-img'));
-      var total = imgs.length;
-      var done = 0;
+      var imgs = Array.prototype.slice.call(document.images || []);
+      var pending = imgs.filter(function(img){ return !img.complete; });
       var printed = false;
       function triggerPrint() {
         if (printed) return;
         printed = true;
         window.print();
       }
-      function markDone() {
-        done++;
-        if (done >= total) triggerPrint();
-      }
-      if (total === 0) { triggerPrint(); return; }
-
-      // Load QR images in small batches to avoid 1118 simultaneous network requests.
-      var BATCH = 60;
-      var i = 0;
-      function loadNextBatch() {
-        var end = Math.min(i + BATCH, total);
-        for (; i < end; i++) {
-          (function(img){
-            img.addEventListener('load', markDone, { once: true });
-            img.addEventListener('error', markDone, { once: true });
-            img.src = img.getAttribute('data-src') || '';
-          })(imgs[i]);
-        }
-        if (i < total) setTimeout(loadNextBatch, 120);
-      }
-      loadNextBatch();
-
-      // Safety fallback: print even if some images are slow.
-      setTimeout(triggerPrint, Math.min(30000, 5000 + Math.ceil(total / 60) * 1200));
+      if (pending.length === 0) { triggerPrint(); return; }
+      var done = 0;
+      function onDone(){ if (++done >= pending.length) triggerPrint(); }
+      pending.forEach(function(img){
+        img.addEventListener('load', onDone, { once: true });
+        img.addEventListener('error', onDone, { once: true });
+      });
+      // Safety fallback (if some QR image is slow/offline)
+      setTimeout(triggerPrint, Math.min(45000, 3000 + pending.length * 15));
     };
     window.onafterprint = function() { window.close(); };
   </script>
@@ -274,29 +207,22 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
     printWindow.document.close();
 
     const timer = setInterval(() => {
-      if (printWindow.closed) {
-        clearInterval(timer);
-        resolve();
-      }
+      if (printWindow.closed) { clearInterval(timer); resolve(); }
     }, 500);
-
-    setTimeout(() => {
-      clearInterval(timer);
-      resolve();
-    }, 300000);
+    setTimeout(() => { clearInterval(timer); resolve(); }, 300000);
   });
 };
 
-const buildCardHtml = ({ qrImageUrl, name, city, days, group, eventDates = [] }) => {
+const buildCardHtml = ({ bannerUrl, qrImageUrl, name, city, days, group, eventDates = [] }) => {
   return `
   <div class="card-slot">
   <div class="card">
     <div class="card-header-banner">
-      <img class="banner-img" src="" alt="???? ???? ???? ???????? ???? ?????? - ????" />
+      <img src="${bannerUrl}" alt="???? ???? ???? ???????? ???? ?????? - ????" />
     </div>
     <div class="card-body">
       <div class="qr-wrap">
-        <img class="qr-img" src="" data-src="${qrImageUrl}" alt="QR Code" width="112" height="112" />
+        <img src="${qrImageUrl}" alt="QR Code" loading="eager" decoding="async" width="112" height="112" />
       </div>
       ${group ? `<div class="person-group">${String(group).toUpperCase()}</div>` : ''}
       <div class="person-name">${name || ''}</div>
