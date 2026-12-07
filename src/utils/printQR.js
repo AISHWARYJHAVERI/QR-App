@@ -266,24 +266,32 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       flex-shrink: 0;
       background: #FAF3E0; /* Warm matching cream tone */
       border-top: 1px solid #d97706;
-      padding: 0.9mm 1mm;
+      padding: 0.8mm 1mm;
       text-align: center;
-      line-height: 1.22;
+      line-height: 1.15;
     }
     .footer-author {
-      font-size: 8px;
-      font-weight: 700;
-      color: #78350f; /* Refined contrasting warm tone */
-      letter-spacing: 0.02em;
       white-space: nowrap;
     }
+    .footer-label {
+      font-size: 5.5px;
+      font-weight: 600;
+      color: #92400e;
+      letter-spacing: 0.02em;
+    }
+    .footer-name {
+      font-size: 11px;
+      font-weight: 800;
+      color: #78350f;
+      letter-spacing: 0.02em;
+    }
     .footer-phone {
-      font-size: 7.5px;
-      font-weight: 700;
+      font-size: 10px;
+      font-weight: 800;
       color: #800020;
       letter-spacing: 0.04em;
       white-space: nowrap;
-      margin-top: 0.2mm;
+      margin-top: 0.25mm;
     }
   </style>
 </head>
@@ -441,7 +449,7 @@ const buildCardHtml = ({ bannerUrl, qrImageUrl, eager = true, name, city, days, 
       ${buildDaysHtml(days, eventDates)}
     </div>
     <div class="card-footer">
-      <div class="footer-author">Developed by Aishwary Jhaveri</div>
+      <div class="footer-author"><span class="footer-label">Developed by</span> <span class="footer-name">Aishwary Jhaveri</span></div>
       <div class="footer-phone">+91 8160682897</div>
     </div>
   </div>
