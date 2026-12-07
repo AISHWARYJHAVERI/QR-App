@@ -21,7 +21,7 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
     const pagesHtml = pages.map((pageItems) => {
       const cardsHtml = pageItems.map((item) => buildCardHtml({
         bannerUrl: HEADER_BANNER_BASE64,
-        qrImageUrl: buildQRImageUrl(buildQRData(item, type)),
+        qrImageUrl: buildQRImageUrl(buildQRData(item, type), items.length > 80 ? 110 : 140),
         name: item.name,
         city: item.city,
         days: item.days,
@@ -330,6 +330,7 @@ const buildCardHtml = ({ bannerUrl, qrImageUrl, name, city, days, group, eventDa
   </div>`;
 };
 
-export const buildQRImageUrl = (qrData) => {
-  return `https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(qrData)}&color=050816&bgcolor=ffffff`;
+export const buildQRImageUrl = (qrData, size = 140) => {
+  const s = Math.max(90, Math.min(300, Math.round(size)));
+  return `https://api.qrserver.com/v1/create-qr-code/?size=${s}x${s}&data=${encodeURIComponent(qrData)}&color=050816&bgcolor=ffffff&format=png&ecc=M`;
 };
