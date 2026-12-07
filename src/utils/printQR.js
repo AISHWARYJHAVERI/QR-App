@@ -267,37 +267,34 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       background: #FAF3E0; /* Warm matching cream tone */
       border-top: 1px solid #d97706;
       padding: 0.85mm 1.5mm;
-      position: relative;
-      display: flex;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      justify-content: center;
+      gap: 1mm;
     }
     .footer-label {
-      position: absolute;
-      left: 1.8mm;
-      top: 50%;
-      transform: translateY(-50%);
+      justify-self: start;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
       justify-content: center;
-      font-size: 5.5px;
+      font-size: 6.2px;
       font-weight: 700;
       color: #92400e;
-      line-height: 1.25;
+      line-height: 1.28;
       letter-spacing: 0.02em;
     }
     .footer-main {
+      justify-self: center;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      width: 100%;
       line-height: 1.22;
     }
     .footer-name,
     .footer-phone {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 800;
       color: #800020;
       letter-spacing: 0.02em;
@@ -466,6 +463,7 @@ const buildCardHtml = ({ bannerUrl, qrImageUrl, eager = true, name, city, days, 
         <div class="footer-name">Aishwary Jhaveri</div>
         <div class="footer-phone">+91 8160682897</div>
       </div>
+      <span aria-hidden="true"></span>
     </div>
   </div>
   </div>`;
