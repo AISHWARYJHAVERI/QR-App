@@ -13,7 +13,6 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
   return new Promise((resolve) => {
 
     const CARDS_PER_PAGE = 21; // 7 columns x 3 rows on A3 landscape (52x80mm cards, 3mm gaps)
-    const qrSize = items.length > 300 ? 160 : 190;
     const pages = [];
     for (let i = 0; i < items.length; i += CARDS_PER_PAGE) {
       pages.push(items.slice(i, i + CARDS_PER_PAGE));
@@ -21,8 +20,8 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
 
     const pagesHtml = pages.map((pageItems) => {
       const cardsHtml = pageItems.map((item) => buildCardHtml({
-        
-        qrImageUrl: buildQRImageUrl(buildQRData(item, type), qrSize),
+        bannerUrl: HEADER_BANNER_BASE64,
+        qrImageUrl: buildQRImageUrl(buildQRData(item, type), items.length > 300 ? 180 : 220),
         name: item.name,
         city: item.city,
         days: item.days,
@@ -257,30 +256,25 @@ export const printQRCards = async ({ items, type, eventDates = [] }) => {
   <template id="banner-src" data-src="${HEADER_BANNER_BASE64}"></template>
   <script>
     window.onload = function() {
-      var banner = document.getElementById('banner-src');
-      var bannerUrl = banner ? banner.getAttribute('data-src') : '';
-      if (bannerUrl) { document.querySelectorAll('img.banner-img').forEach(function(img) { img.src = bannerUrl; }); }
+      var b = document.getElementById('banner-src');
+      var bannerUrl = b ? b.getAttribute('data-src') : '';
+      if (bannerUrl) { document.querySelectorAll('img.banner-img').forEach(function(img){ img.src = bannerUrl; }); }
       var imgs = Array.prototype.slice.call(document.images || []);
       var pending = imgs.filter(function(img) { return !img.complete; });
       var printed = false;
       function triggerPrint() {
         if (printed) return;
         printed = true;
-        setTimeout(function() { window.print(); }, 250);
+        window.print();
       }
-      if (pending.length === 0) {
-        triggerPrint();
-        return;
-      }
-      var loaded = 0;
+      if (pending.length === 0) { triggerPrint(); return; }
+      var done = 0;
+      function onDone() { if (++done >= pending.length) triggerPrint(); }
       pending.forEach(function(img) {
-        function onDone() {
-          if (++loaded >= pending.length) triggerPrint();
-        }
-        img.addEventListener('load', onDone);
-        img.addEventListener('error', onDone);
+        img.addEventListener('load', onDone, { once: true });
+        img.addEventListener('error', onDone, { once: true });
       });
-      setTimeout(triggerPrint, 5000);
+      setTimeout(triggerPrint, 8000);
     };
     window.onafterprint = function() {
       window.close();
@@ -312,12 +306,12 @@ const buildDaysHtml = (days, eventDates) => {
   return `<div class="person-days"><span class="days-label">Allowed Days</span><div class="days-chips">${chips}</div></div>`;
 };
 
-const buildCardHtml = ({  qrImageUrl, name, city, days, group, eventDates = [] }) => {
+const buildCardHtml = ({ qrImageUrl, name, city, days, group, eventDates = [] }) => {
   return `
   <div class="card-slot">
   <div class="card">
     <div class="card-header-banner">
-      <img class="banner-img" src="" loading="eager" decoding="async" alt="???? ???? ???? ???????? ???? ?????? - ????" />
+      <img class="banner-img" src="" alt="???? ???? ???? ???????? ???? ?????? - ????" />
     </div>
     <div class="card-body">
       <div class="qr-wrap">
@@ -335,7 +329,6 @@ const buildCardHtml = ({  qrImageUrl, name, city, days, group, eventDates = [] }
   </div>`;
 };
 
-export const buildQRImageUrl = (qrData, size = 140) => {
-  const s = Math.max(90, Math.min(300, Math.round(size)));
-  return `https://api.qrserver.com/v1/create-qr-code/?size=${s}x${s}&data=${encodeURIComponent(qrData)}&color=050816&bgcolor=ffffff&format=png&ecc=M`;
+export const buildQRImageUrl = (qrData, size = 220) => {
+  return `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrData)}&color=050816&bgcolor=ffffff`;
 };
