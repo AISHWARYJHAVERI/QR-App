@@ -15,7 +15,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       pages.push(items.slice(i, i + CARDS_PER_PAGE));
     }
 
-    const pagesHtml = pages.map((pageItems) => {
+    const pagesHtml = pages.map((pageItems, pageIndex) => {
       const cardsHtml = pageItems.map((item) => buildCardHtml({
         bannerUrl,
         qrImageUrl: buildQRImageUrl(buildQRData(item, type), qrSize),
@@ -26,7 +26,12 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
         eventDates
       })).join('');
 
-      return `<div class="a3-sheet"><div class="grid-container">${cardsHtml}</div></div>`;
+      return `<div class="a3-sheet">
+        <div class="sheet-inner">
+          <div class="grid-container">${cardsHtml}</div>
+          <div class="sheet-footer">Developed by <span class="footer-name">Aishwary Jhaveri</span> &nbsp;|&nbsp; <span class="footer-phone">+91 8160682897</span></div>
+        </div>
+      </div>`;
     }).join('\n');
 
     const html = `<!DOCTYPE html>
@@ -43,10 +48,24 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
+    .loading-bar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      background: #0f172a;
+      color: #fff;
+      font: 600 12px/1.2 Arial, sans-serif;
+      padding: 6px 10px;
+      z-index: 9999;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .loading-bar.hidden { display: none; }
+    @media print { .loading-bar { display: none !important; } }
     .a3-sheet {
       width: 420mm;
       height: 297mm;
-      padding: 25.5mm 19mm;
+      padding: 20mm 19mm 8mm 19mm;
       page-break-after: always;
       break-after: page;
       display: flex;
@@ -55,11 +74,31 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       margin: 0 auto;
     }
     .a3-sheet:last-child { page-break-after: auto; break-after: auto; }
+    .sheet-inner { display: flex; flex-direction: column; align-items: center; }
     .grid-container {
       display: grid;
       grid-template-columns: repeat(7, 52mm);
       grid-template-rows: repeat(3, 80mm);
       gap: 3mm;
+    }
+    .sheet-footer {
+      margin-top: 2.5mm;
+      font-size: 9.5pt;
+      font-weight: 700;
+      color: #1e293b;
+      text-align: center;
+      letter-spacing: 0.2px;
+    }
+    .sheet-footer .footer-name {
+      font-size: 12pt;
+      font-weight: 900;
+      color: #0f172a;
+    }
+    .sheet-footer .footer-phone {
+      font-size: 12pt;
+      font-weight: 900;
+      color: #0f172a;
+      letter-spacing: 0.4px;
     }
     .card-slot { width: 52mm; height: 80mm; }
     .card {
@@ -103,6 +142,11 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       line-height: 0;
       margin-top: 0.5mm;
       margin-bottom: 0.8mm;
+      width: 29.2mm;
+      height: 29.2mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     .qr-wrap img { width: 28mm; height: 28mm; display: block; }
     .person-group {
@@ -119,8 +163,8 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       padding: 0 0.5mm;
     }
     .person-name {
-      font-size: 11pt;
-      font-weight: 800;
+      font-size: 11.5pt;
+      font-weight: 900;
       color: #0f172a;
       text-align: center;
       line-height: 1.15;
@@ -134,7 +178,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       padding: 0 0.5mm;
     }
     .person-city {
-      font-size: 8pt;
+      font-size: 8.2pt;
       font-weight: 700;
       color: #1e293b;
       text-align: center;
@@ -177,30 +221,55 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
   </style>
 </head>
 <body>
+  <div class="loading-bar" id="loadingBar">
+    <span>Loading QR codes... <span id="loadCount">0</span> / <span id="loadTotal">0</span></span>
+    <span>Print will open automatically</span>
+  </div>
   ${pagesHtml}
   <script>
     (function() {
-      var imgs = Array.prototype.slice.call(document.images || []);
+      var imgs = Array.prototype.slice.call(document.querySelectorAll('img.qr-img'));
       var total = imgs.length;
-      if (total === 0) { window.print(); return; }
+      var countEl = document.getElementById('loadCount');
+      var totalEl = document.getElementById('loadTotal');
+      var bar = document.getElementById('loadingBar');
+      if (totalEl) totalEl.textContent = String(total);
+      if (total === 0) { if (bar) bar.classList.add('hidden'); window.print(); return; }
+
       var done = 0;
       var printed = false;
+      function update() { if (countEl) countEl.textContent = String(done); }
       function triggerPrint() {
         if (printed) return;
         printed = true;
+        if (bar) bar.classList.add('hidden');
         setTimeout(function(){ window.print(); }, 150);
       }
       function onDone() {
         done++;
+        update();
         if (done >= total) triggerPrint();
       }
-      imgs.forEach(function(img) {
-        if (img.complete) { onDone(); return; }
-        img.addEventListener('load', onDone, { once: true });
-        img.addEventListener('error', onDone, { once: true });
-      });
-      // Fallback: print after max wait so it never gets stuck.
-      var maxWait = Math.min(30000, 2000 + total * 8);
+
+      // Load in small chunks so browser doesn't fire 1118 requests at once.
+      var BATCH = 100;
+      var i = 0;
+      function loadNextBatch() {
+        var end = Math.min(i + BATCH, total);
+        for (; i < end; i++) {
+          (function(img){
+            var src = img.getAttribute('data-src') || '';
+            img.addEventListener('load', onDone, { once: true });
+            img.addEventListener('error', onDone, { once: true });
+            img.src = src;
+          })(imgs[i]);
+        }
+        if (i < total) setTimeout(loadNextBatch, 60);
+      }
+      loadNextBatch();
+
+      // Fallback: never stuck. Print whatever is loaded.
+      var maxWait = Math.min(45000, 3000 + Math.ceil(total / BATCH) * 700);
       setTimeout(triggerPrint, maxWait);
     })();
     window.onafterprint = function() { window.close(); };
@@ -224,11 +293,11 @@ const buildCardHtml = ({ bannerUrl, qrImageUrl, name, city, days, group, eventDa
   <div class="card-slot">
   <div class="card">
     <div class="card-header-banner">
-      <img src="${bannerUrl}" alt="???? ???? ???? ???????? ???? ?????? - ????" />
+      <img src="${bannerUrl}" alt="???? ???? ???? ???????? ???? ?????? - ????" loading="eager" />
     </div>
     <div class="card-body">
       <div class="qr-wrap">
-        <img src="${qrImageUrl}" alt="QR Code" loading="eager" width="112" height="112" />
+        <img class="qr-img" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-src="${qrImageUrl}" alt="QR Code" width="112" height="112" />
       </div>
       ${group ? `<div class="person-group">${String(group).toUpperCase()}</div>` : ''}
       <div class="person-name">${name || ''}</div>
