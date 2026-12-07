@@ -266,34 +266,38 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       flex-shrink: 0;
       background: #FAF3E0; /* Warm matching cream tone */
       border-top: 1px solid #d97706;
-      padding: 0.8mm 1.8mm;
+      padding: 0.85mm 1.5mm;
+      position: relative;
       display: flex;
       align-items: center;
-      gap: 1.5mm;
+      justify-content: center;
     }
     .footer-label {
+      position: absolute;
+      left: 1.8mm;
+      top: 50%;
+      transform: translateY(-50%);
       display: flex;
       flex-direction: column;
       align-items: flex-start;
       justify-content: center;
-      flex-shrink: 0;
-      font-size: 6.2px;
+      font-size: 5.5px;
       font-weight: 700;
       color: #92400e;
       line-height: 1.25;
       letter-spacing: 0.02em;
     }
     .footer-main {
-      flex: 1;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      line-height: 1.2;
+      width: 100%;
+      line-height: 1.22;
     }
     .footer-name,
     .footer-phone {
-      font-size: 11.5px;
+      font-size: 10.5px;
       font-weight: 800;
       color: #800020;
       letter-spacing: 0.02em;
