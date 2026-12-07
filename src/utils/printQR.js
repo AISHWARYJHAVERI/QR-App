@@ -2,41 +2,50 @@ import { buildQRData } from './qrDates';
 
 export { buildQRData };
 
+const escapeHtml = (str) => String(str ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;');
+
+const PLACEHOLDER_GIF = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=';
+
 export const printQRCards = ({ items, type, eventDates = [] }) => {
   return new Promise((resolve) => {
     const printWindow = window.open('', '_blank');
     if (!printWindow) { resolve(); return; }
 
-    const bannerUrl = (typeof window !== 'undefined' ? window.location.origin : '') + '/qr-header-banner.png';
-    const CARDS_PER_PAGE = 21; // 7 columns x 3 rows on A3 landscape (52x80mm cards, 3mm gaps)
-    const qrSize = items.length > 300 ? 150 : 170;
-    const pages = [];
-    for (let i = 0; i < items.length; i += CARDS_PER_PAGE) {
-      pages.push(items.slice(i, i + CARDS_PER_PAGE));
-    }
+    try {
+      const bannerUrl = (typeof window !== 'undefined' ? window.location.origin : '') + '/qr-header-banner.png';
+      const CARDS_PER_PAGE = 21; // 7 columns x 3 rows on A3 landscape (52x80mm cards, 3mm gaps)
+      const qrSize = items.length > 300 ? 150 : 180;
+      const pages = [];
+      for (let i = 0; i < items.length; i += CARDS_PER_PAGE) {
+        pages.push(items.slice(i, i + CARDS_PER_PAGE));
+      }
 
-    const pagesHtml = pages.map((pageItems, pageIndex) => {
-      const cardsHtml = pageItems.map((item, idx) => {
-        const absoluteIndex = pageIndex * CARDS_PER_PAGE + idx;
-        return buildCardHtml({
-          bannerUrl,
-          qrImageUrl: buildQRImageUrl(buildQRData(item, type), qrSize),
-          eager: absoluteIndex < 84, // first 4 pages load immediately
-          name: item.name,
-          city: item.city,
-          days: item.days,
-          group: item.group,
-          eventDates
-        });
-      }).join('');
+      const pagesHtml = pages.map((pageItems, pageIndex) => {
+        const cardsHtml = pageItems.map((item, idx) => {
+          const absoluteIndex = pageIndex * CARDS_PER_PAGE + idx;
+          return buildCardHtml({
+            bannerUrl,
+            qrImageUrl: buildQRImageUrl(buildQRData(item, type), qrSize),
+            eager: absoluteIndex < 84, // first 4 pages load immediately
+            name: item.name,
+            city: item.city,
+            days: item.days,
+            group: item.group,
+            eventDates
+          });
+        }).join('');
 
-      return `<div class="a3-sheet">
-        <div class="sheet-inner">
-          <div class="grid-container">${cardsHtml}</div>
-          <div class="sheet-footer">Developed by <span class="footer-name">Aishwary Jhaveri</span> &nbsp;|&nbsp; <span class="footer-phone">+91 8160682897</span></div>
-        </div>
-      </div>`;
-    }).join('\n');
+        return `<div class="a3-sheet">
+          <div class="sheet-inner">
+            <div class="grid-container">${cardsHtml}</div>
+            <div class="sheet-footer">Developed by <span class="footer-name">Aishwary Jhaveri</span> &nbsp;|&nbsp; <span class="footer-phone">+91 8160682897</span></div>
+          </div>
+        </div>`;
+      }).join('\n');
 
     const html = `<!DOCTYPE html>
 <html>
@@ -232,57 +241,93 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
   ${pagesHtml}
   <script>
     (function() {
-      var imgs = Array.prototype.slice.call(document.querySelectorAll('img.qr-img'));
-      var total = imgs.length;
+      var qrImgs = Array.prototype.slice.call(document.querySelectorAll('img.qr-img'));
+      var bannerImgs = Array.prototype.slice.call(document.querySelectorAll('img.banner-img'));
+      var total = qrImgs.length;
       var countEl = document.getElementById('loadCount');
       var totalEl = document.getElementById('loadTotal');
       var bar = document.getElementById('loadingBar');
       if (totalEl) totalEl.textContent = String(total);
-      if (total === 0) { if (bar) bar.classList.add('hidden'); window.print(); return; }
 
-      var done = 0;
+      var qrDone = 0;
       var printed = false;
-      function update() { if (countEl) countEl.textContent = String(done); }
+      var pendingBanners = bannerImgs.filter(function(img) { return !img.complete; });
+      var bannersDone = bannerImgs.length - pendingBanners.length;
+
+      function update() { if (countEl) countEl.textContent = String(qrDone); }
+      function tryFinish() {
+        if (qrDone >= total && bannersDone >= bannerImgs.length) triggerPrint();
+      }
       function triggerPrint() {
         if (printed) return;
         printed = true;
         if (bar) bar.classList.add('hidden');
         setTimeout(function(){ window.print(); }, 150);
       }
-      function onDone() {
-        done++;
+      function onQrDone() {
+        qrDone++;
         update();
-        if (done >= total) triggerPrint();
+        tryFinish();
+      }
+      function onBannerDone() {
+        bannersDone++;
+        tryFinish();
       }
 
-      // Load in small chunks so browser doesn't fire 1118 requests at once.
-      // First 84 already have src (visible immediately). Load the rest in chunks.
-      var pending = imgs.filter(function(img){ return img.getAttribute('src') !== img.getAttribute('data-src'); });
-      var preloaded = total - pending.length;
-      done = preloaded;
-      update();
-      if (pending.length === 0) { triggerPrint(); return; }
+      pendingBanners.forEach(function(img) {
+        img.addEventListener('load', onBannerDone, { once: true });
+        img.addEventListener('error', onBannerDone, { once: true });
+      });
 
-      var BATCH = 120;
-      var i = 0;
-      function loadNextBatch() {
-        var end = Math.min(i + BATCH, pending.length);
-        for (; i < end; i++) {
-          (function(img){
-            var src = img.getAttribute('data-src') || '';
-            img.addEventListener('load', onDone, { once: true });
-            img.addEventListener('error', onDone, { once: true });
-            img.src = src;
-          })(pending[i]);
+      if (total === 0) {
+        tryFinish();
+        setTimeout(triggerPrint, 2000);
+        return;
+      }
+
+      var eagerWait = [];
+      var deferred = [];
+      qrImgs.forEach(function(img) {
+        if (img.getAttribute('src') === img.getAttribute('data-src')) {
+          if (img.complete) {
+            qrDone++;
+          } else {
+            eagerWait.push(img);
+          }
+        } else {
+          deferred.push(img);
         }
-        if (i < pending.length) setTimeout(loadNextBatch, 60);
+      });
+
+      eagerWait.forEach(function(img) {
+        img.addEventListener('load', onQrDone, { once: true });
+        img.addEventListener('error', onQrDone, { once: true });
+      });
+
+      update();
+      tryFinish();
+
+      if (deferred.length > 0) {
+        var BATCH = 120;
+        var i = 0;
+        function loadNextBatch() {
+          var end = Math.min(i + BATCH, deferred.length);
+          for (; i < end; i++) {
+            (function(img){
+              var src = img.getAttribute('data-src') || '';
+              img.addEventListener('load', onQrDone, { once: true });
+              img.addEventListener('error', onQrDone, { once: true });
+              img.src = src;
+            })(deferred[i]);
+          }
+          if (i < deferred.length) setTimeout(loadNextBatch, 60);
+        }
+        setTimeout(loadNextBatch, 50);
       }
-      // Start loading remaining after a tiny delay so first page paints.
-      setTimeout(loadNextBatch, 50);
 
       // Fallback: never stuck. Print whatever is loaded.
       var remaining = Math.max(0, total - 84);
-      var maxWait = Math.min(45000, 3000 + Math.ceil(remaining / 120) * 700);
+      var maxWait = Math.min(45000, 4000 + Math.ceil(remaining / 120) * 700);
       setTimeout(triggerPrint, maxWait);
     })();
     window.onafterprint = function() { window.close(); };
@@ -290,9 +335,15 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
 </body>
 </html>`;
 
-    printWindow.document.open();
-    printWindow.document.write(html);
-    printWindow.document.close();
+      printWindow.document.open();
+      printWindow.document.write(html);
+      printWindow.document.close();
+    } catch (err) {
+      console.error('Failed to render print preview:', err);
+      printWindow.document.open();
+      printWindow.document.write('<!DOCTYPE html><html><body style="font-family:sans-serif;padding:24px;color:#b91c1c;"><h3>Unable to render QR print preview</h3><p>' + escapeHtml(err && err.message ? err.message : String(err)) + '</p></body></html>');
+      printWindow.document.close();
+    }
 
     const timer = setInterval(() => {
       if (printWindow.closed) { clearInterval(timer); resolve(); }
@@ -301,59 +352,67 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
   });
 };
 
-const buildCardHtml = ({ bannerUrl, qrImageUrl, name, city, days, group, eventDates = [] }) => {
+const buildCardHtml = ({ bannerUrl, qrImageUrl, eager = true, name, city, days, group, eventDates = [] }) => {
   return `
   <div class="card-slot">
   <div class="card">
     <div class="card-header-banner">
-      <img src="${bannerUrl}" alt="???? ???? ???? ???????? ???? ?????? - ????" loading="eager" />
+      <img class="banner-img" src="${escapeHtml(bannerUrl)}" alt="શ્રી પાટણ વિશા શ્રીમાળી સોની જ્ઞાતિ, પાટણ" loading="eager" />
     </div>
     <div class="card-body">
       <div class="qr-wrap">
-        <img class="qr-img" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" data-src="${qrImageUrl}" alt="QR Code" width="112" height="112" />
+        <img class="qr-img" src="${eager ? qrImageUrl : PLACEHOLDER_GIF}" data-src="${qrImageUrl}" alt="QR Code" width="112" height="112" />
       </div>
-      ${group ? `<div class="person-group">${String(group).toUpperCase()}</div>` : ''}
-      <div class="person-name">${name || ''}</div>
-      <div class="person-city">${(city || '').toUpperCase()}</div>
+      ${group ? `<div class="person-group">${escapeHtml(String(group).toUpperCase())}</div>` : ''}
+      <div class="person-name">${escapeHtml(name || '')}</div>
+      <div class="person-city">${escapeHtml((city || '').toUpperCase())}</div>
       ${buildDayCircles(days, eventDates)}
     </div>
   </div>
   </div>`;
 };
 
-export const buildQRImageUrl = (qrData, size = 170) => {
-  const s = Math.max(140, Math.min(220, Math.round(Number(size) || 170)));
+export const buildQRImageUrl = (qrData, size = 180) => {
+  const s = Math.max(140, Math.min(240, Math.round(Number(size) || 180)));
   return `https://api.qrserver.com/v1/create-qr-code/?size=${s}x${s}&data=${encodeURIComponent(qrData)}&color=050816&bgcolor=ffffff&format=png&ecc=M`;
 };
 
 const buildDayCircles = (days, eventDates = []) => {
-  const activeDays = new Set();
+  const dateLabels = (Array.isArray(eventDates) && eventDates.length >= 4)
+    ? eventDates.slice(0, 4).map((ed, idx) => {
+        if (typeof ed === 'number' && !Number.isNaN(ed)) return ed;
+        if (typeof ed === 'string' && /^\d{1,2}$/.test(ed.trim())) return parseInt(ed.trim(), 10);
+        if (ed && typeof ed === 'object' && ed.date) {
+          const parts = String(ed.date).split('-');
+          if (parts.length === 3) return parseInt(parts[2], 10);
+        }
+        return [17, 18, 19, 20][idx];
+      })
+    : [17, 18, 19, 20];
+
+  const rawTokens = new Set();
+  const rawNums = new Set();
   (days || []).forEach((d) => {
     const raw = String(d).trim().toUpperCase();
-    const match = raw.match(/^(?:D(?:AY)?\s*)?(\d{1,2})$/i) || raw.match(/\b(\d{1,2})\b/);
+    rawTokens.add(raw);
+    const match = raw.match(/^(?:D(?:AY)?\s*)?(\d{1,2})$/i);
     if (match) {
       const n = parseInt(match[1], 10);
-      if (n >= 1 && n <= 31) activeDays.add(`D${n}`);
-      return;
+      if (n >= 1 && n <= 31) rawNums.add(n);
     }
-    if (/^DAY\s*\d+$/i.test(raw)) { activeDays.add(raw.replace(/\s+/g, '').toUpperCase()); return; }
-    activeDays.add(raw);
   });
 
-  let dateLabels = [];
-  if (eventDates && eventDates.length >= 4) {
-    dateLabels = eventDates.slice(0, 4).map(ed => {
-      const parts = ed.date.split('-');
-      return parts.length === 3 ? parseInt(parts[2], 10) : '';
-    });
-  } else {
-    dateLabels = [17, 18, 19, 20];
-  }
+  const labelSet = new Set(dateLabels.map(Number));
+  const hasCalendarMatch = Array.from(rawNums).some(n => labelSet.has(n));
 
   let circles = '';
   for (let n = 1; n <= 4; n++) {
-    const isActive = activeDays.has(`D${n}`) || activeDays.has(`DAY${n}`) || activeDays.has(String(n));
     const label = dateLabels[n - 1] !== undefined ? dateLabels[n - 1] : n;
+    const isActive =
+      rawNums.has(Number(label)) ||
+      rawTokens.has(`D${n}`) ||
+      rawTokens.has(`DAY${n}`) ||
+      (!hasCalendarMatch && rawNums.has(n));
     circles += `<div class="day-circle${isActive ? ' active' : ''}">${label}</div>`;
   }
   return `<div class="day-circles">${circles}</div>`;
