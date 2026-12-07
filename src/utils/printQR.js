@@ -16,15 +16,19 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
     }
 
     const pagesHtml = pages.map((pageItems, pageIndex) => {
-      const cardsHtml = pageItems.map((item) => buildCardHtml({
-        bannerUrl,
-        qrImageUrl: buildQRImageUrl(buildQRData(item, type), qrSize),
-        name: item.name,
-        city: item.city,
-        days: item.days,
-        group: item.group,
-        eventDates
-      })).join('');
+      const cardsHtml = pageItems.map((item, idx) => {
+        const absoluteIndex = pageIndex * CARDS_PER_PAGE + idx;
+        return buildCardHtml({
+          bannerUrl,
+          qrImageUrl: buildQRImageUrl(buildQRData(item, type), qrSize),
+          eager: absoluteIndex < 84, // first 4 pages load immediately
+          name: item.name,
+          city: item.city,
+          days: item.days,
+          group: item.group,
+          eventDates
+        });
+      }).join('');
 
       return `<div class="a3-sheet">
         <div class="sheet-inner">
@@ -252,24 +256,33 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       }
 
       // Load in small chunks so browser doesn't fire 1118 requests at once.
-      var BATCH = 100;
+      // First 84 already have src (visible immediately). Load the rest in chunks.
+      var pending = imgs.filter(function(img){ return img.getAttribute('src') !== img.getAttribute('data-src'); });
+      var preloaded = total - pending.length;
+      done = preloaded;
+      update();
+      if (pending.length === 0) { triggerPrint(); return; }
+
+      var BATCH = 120;
       var i = 0;
       function loadNextBatch() {
-        var end = Math.min(i + BATCH, total);
+        var end = Math.min(i + BATCH, pending.length);
         for (; i < end; i++) {
           (function(img){
             var src = img.getAttribute('data-src') || '';
             img.addEventListener('load', onDone, { once: true });
             img.addEventListener('error', onDone, { once: true });
             img.src = src;
-          })(imgs[i]);
+          })(pending[i]);
         }
-        if (i < total) setTimeout(loadNextBatch, 60);
+        if (i < pending.length) setTimeout(loadNextBatch, 60);
       }
-      loadNextBatch();
+      // Start loading remaining after a tiny delay so first page paints.
+      setTimeout(loadNextBatch, 50);
 
       // Fallback: never stuck. Print whatever is loaded.
-      var maxWait = Math.min(45000, 3000 + Math.ceil(total / BATCH) * 700);
+      var remaining = Math.max(0, total - 84);
+      var maxWait = Math.min(45000, 3000 + Math.ceil(remaining / 120) * 700);
       setTimeout(triggerPrint, maxWait);
     })();
     window.onafterprint = function() { window.close(); };
