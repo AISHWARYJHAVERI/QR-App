@@ -455,7 +455,7 @@ const buildCardHtml = ({ bannerUrl, qrImageUrl, eager = true, name, city, days, 
       <div class="qr-wrap">
         <img class="qr-img" src="${eager ? qrImageUrl : PLACEHOLDER_GIF}" data-src="${qrImageUrl}" alt="QR Code"/>
       </div>
-      ${group ? `<div class="person-group">${escapeHtml(String(group).toUpperCase())}</div>` : ''}
+      ${group && String(group).trim() && String(group).trim().toLowerCase() !== 'none' ? `<div class="person-group">${escapeHtml(String(group).toUpperCase())}</div>` : ''}
       <div class="person-name">${escapeHtml(name || '')}</div>
       ${city ? `<div class="person-city">${escapeHtml(city)}</div>` : ''}
       ${buildDaysHtml(days, eventDates)}

@@ -14,6 +14,7 @@ import { buildQRData } from '../utils/qrDates';
 import { adminAuthHeaders } from '../utils/adminAuth';
 
 const ROLES = [
+  'None',
   'President', 'Vice President', 'Secretary', 'Joint Secretary',
   'Treasurer', 'Joint Treasurer', 'Committee Member',
   'Project Convener', 'Project Co-convener'
@@ -25,7 +26,7 @@ function Admins({ showError, showSuccess }) {
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [qrOnly, setQrOnly] = useState(false);
-    const [role, setRole] = useState('President');
+    const [role, setRole] = useState('None');
     const [phone, setPhone] = useState('');
     const [city, setCity] = useState('');
     const [showAdminPwd, setShowAdminPwd] = useState(false);
@@ -118,7 +119,7 @@ function Admins({ showError, showSuccess }) {
                 name,
                 username,
                 password: qrOnly ? '' : password,
-                role,
+                role: role === 'None' ? '' : role,
                 phone,
                 city,
                 qrOnly,
@@ -132,7 +133,7 @@ function Admins({ showError, showSuccess }) {
             setUsername('');
             setPassword('');
             setQrOnly(false);
-            setRole('President');
+            setRole('None');
             setPhone('');
             setCity('');
             
@@ -177,7 +178,7 @@ function Admins({ showError, showSuccess }) {
         );
     };
 
-    const qrData = qrAdmin ? buildQRData({ name: qrAdmin.name, role: qrAdmin.role, phone: qrAdmin.phone }, 'A') : '';
+    const qrData = qrAdmin ? buildQRData({ name: qrAdmin.name, role: qrAdmin.role === 'None' ? '' : qrAdmin.role, phone: qrAdmin.phone }, 'A') : '';
     const qrImageUrl = qrData ? `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrData)}&color=050816&bgcolor=ffffff` : '';
 
     const qrDialogFooter = (
@@ -348,7 +349,7 @@ function Admins({ showError, showSuccess }) {
                         </div>
                         <div style={{ marginTop: '0.5rem' }}>
                             <h4 style={{ color: '#f8fafc', fontWeight: '700', fontSize: '1.25rem', marginBottom: '0.25rem' }}>{qrAdmin.name}</h4>
-                            <p style={{ color: '#94a3b8', fontSize: '1rem', fontWeight: '500', margin: '0.15rem 0' }}>{qrAdmin.role}</p>
+                            {qrAdmin.role && qrAdmin.role !== 'None' ? <p style={{ color: '#94a3b8', fontSize: '1rem', fontWeight: '500', margin: '0.15rem 0' }}>{qrAdmin.role}</p> : null}
                             <p style={{ color: '#94a3b8', fontSize: '1rem', fontWeight: '500', margin: 0 }}>{qrAdmin.phone}</p>
                         </div>
                     </div>

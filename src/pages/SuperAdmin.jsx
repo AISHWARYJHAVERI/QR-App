@@ -45,7 +45,7 @@ const SuperAdmin = () => {
   const [qrUrl, setQrUrl] = useState('');
   const [showBackup, setShowBackup] = useState(false);
 
-  const [qrAdminForm, setQrAdminForm] = useState({ name: '', username: '', role: 'President', phone: '', city: '' });
+  const [qrAdminForm, setQrAdminForm] = useState({ name: '', username: '', role: 'None', phone: '', city: '' });
   const [promotePasswords, setPromotePasswords] = useState({});
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminMessage, setAdminMessage] = useState('');
@@ -228,7 +228,7 @@ const SuperAdmin = () => {
     setAdminBusy(true);
     try {
       await axios.post('/admins', { ...qrAdminForm, qrOnly: true, password: '' }, { headers: authHeaders() });
-      setQrAdminForm({ name: '', username: '', role: 'President', phone: '', city: '' });
+      setQrAdminForm({ name: '', username: '', role: 'None', phone: '', city: '' });
       setAdminMessage('QR-only admin added.');
       await loadSettings(token);
     } catch (err) {
@@ -404,7 +404,7 @@ const SuperAdmin = () => {
               <label><span>Username</span><input type="text" value={qrAdminForm.username} onChange={e => handleQrAdminField('username', e.target.value)} placeholder="Username" /></label>
               <label><span>Role</span>
                 <select value={qrAdminForm.role} onChange={e => handleQrAdminField('role', e.target.value)}>
-                  {['President', 'Vice President', 'Secretary', 'Joint Secretary', 'Treasurer', 'Joint Treasurer', 'Committee Member', 'Project Convener', 'Project Co-convener'].map(role => (
+                  {['None', 'President', 'Vice President', 'Secretary', 'Joint Secretary', 'Treasurer', 'Joint Treasurer', 'Committee Member', 'Project Convener', 'Project Co-convener'].map(role => (
                     <option key={role} value={role}>{role}</option>
                   ))}
                 </select>
@@ -461,7 +461,7 @@ const SuperAdmin = () => {
               <button
                 className="sa-secondary"
                 onClick={() => printQRCards({
-                  items: [{ name: 'Aishwary', role: 'Super Admin', phone: '', times, days: [], group: 'Super Admin' }],
+                  items: [{ name: 'Aishwary', role: 'Super Admin', phone: '', times, days: [], group: '' }],
                   type: 'S',
                   eventDates: days.map(Number),
                 })}

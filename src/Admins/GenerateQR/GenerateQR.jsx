@@ -14,7 +14,7 @@ const GenerateQR = ({ rowData, onPrintClick }) => {
         setQrDialog(false);
     };
 
-    const qrData = buildQRData({ name: rowData.name, role: rowData.role, phone: rowData.phone }, 'A');
+    const qrData = buildQRData({ name: rowData.name, role: rowData.role === 'None' ? '' : rowData.role, phone: rowData.phone }, 'A');
     const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(qrData)}&color=050816&bgcolor=ffffff`;
 
     const qrDialogFooter = (
@@ -38,7 +38,7 @@ const GenerateQR = ({ rowData, onPrintClick }) => {
                     
                     <div style={{ marginTop: '0.5rem' }}>
                         <h4 style={{ color: '#f8fafc', fontWeight: '700', fontSize: '1.25rem', marginBottom: '0.25rem' }}>{rowData.name}</h4>
-                        <p style={{ color: '#94a3b8', fontSize: '1rem', fontWeight: '500', margin: '0.15rem 0' }}>{rowData.role}</p>
+                        {rowData.role && rowData.role !== 'None' ? <p style={{ color: '#94a3b8', fontSize: '1rem', fontWeight: '500', margin: '0.15rem 0' }}>{rowData.role}</p> : null}
                         <p style={{ color: '#94a3b8', fontSize: '1rem', fontWeight: '500', margin: 0 }}>{rowData.phone}</p>
                     </div>
                 </div>

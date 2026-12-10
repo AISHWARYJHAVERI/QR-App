@@ -14,12 +14,12 @@ const ROLES = [
 
 const EditAdmin = ({ rowData, canManage = false, onAdminUpdated, showError, showSuccess }) => {
     const [adminDialog, setAdminDialog] = useState(false);
-    const [admin, setAdmin] = useState({ name: '', username: '', password: '', role: 'President', phone: '', city: '', ...rowData });
+    const [admin, setAdmin] = useState(() => ({ name: '', username: '', password: '', phone: '', city: '', ...rowData, role: rowData?.role || 'None' }));
     const [showEditPwd, setShowEditPwd] = useState(false);
     const [submitted, setSubmitted] = useState(false);
 
     const openEdit = () => {
-        setAdmin({ name: '', username: '', password: '', role: 'President', phone: '', city: '', ...rowData });
+        setAdmin({ name: '', username: '', password: '', phone: '', city: '', ...rowData, role: rowData?.role || 'None' });
         setSubmitted(false);
         setAdminDialog(true);
     };
@@ -36,7 +36,7 @@ const EditAdmin = ({ rowData, canManage = false, onAdminUpdated, showError, show
             const payload = {
                 name: admin.name,
                 username: admin.username,
-                role: admin.role,
+                role: admin.role === 'None' ? '' : admin.role,
                 phone: admin.phone,
                 city: admin.city,
             };
