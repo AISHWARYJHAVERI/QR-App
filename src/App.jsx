@@ -263,7 +263,7 @@ function App() {
         name: regName.trim(),
         username: regUsername.trim(),
         password: regPassword.trim(),
-        role: regRole.trim() || 'President',
+        role: (regRole.trim() === 'None' ? '' : regRole.trim()) || '',
         phone: regPhone.trim(),
         city: regCity.trim()
       };
@@ -631,6 +631,7 @@ function App() {
                       required
                       disabled={registerDisabled}
                     >
+                      <option value="None">None</option>
                       <option value="President">President</option>
                       <option value="Vice President">Vice President</option>
                       <option value="Secretary">Secretary</option>

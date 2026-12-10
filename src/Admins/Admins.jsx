@@ -25,7 +25,7 @@ function Admins({ showError, showSuccess }) {
     const [name, setName] = useState('');
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
-    const [qrOnly, setQrOnly] = useState(false);
+    const [qrOnly, setQrOnly] = useState(true);
     const [role, setRole] = useState('None');
     const [phone, setPhone] = useState('');
     const [city, setCity] = useState('');
@@ -118,11 +118,11 @@ function Admins({ showError, showSuccess }) {
             const newAdmin = {
                 name,
                 username,
-                password: qrOnly ? '' : password,
+                password: '',
                 role: role === 'None' ? '' : role,
                 phone,
                 city,
-                qrOnly,
+                qrOnly: true,
             };
             const response = await axios.post('/admins', newAdmin, { headers: adminAuthHeaders() });
             showSuccess(qrOnly ? "QR-only admin created successfully!" : "New Administrator registered successfully!");
@@ -132,7 +132,7 @@ function Admins({ showError, showSuccess }) {
             setName('');
             setUsername('');
             setPassword('');
-            setQrOnly(false);
+            setQrOnly(true);
             setRole('None');
             setPhone('');
             setCity('');
@@ -145,7 +145,12 @@ function Admins({ showError, showSuccess }) {
             setQrDialog(true);
         } catch (error) {
             console.error("Error creating admin: ", error);
-            showError(error.response?.data?.error || "Failed to register new administrator");
+            const msg = error.response?.data?.error || "Failed to register new administrator";
+            if (error.response?.status === 401) {
+                showError(msg + ". Please log out and log in again.");
+            } else {
+                showError(msg);
+            }
         } finally {
             setSaving(false);
         }
@@ -282,14 +287,10 @@ function Admins({ showError, showSuccess }) {
                             />
                         </div>
                         <div className="col-12">
-                            <label className="qr-only-toggle">
-                                <input
-                                    type="checkbox"
-                                    checked={qrOnly}
-                                    onChange={(e) => setQrOnly(e.target.checked)}
-                                />
+                            <label className="qr-only-toggle" style={{ cursor: 'default' }}>
+                                <input type="checkbox" checked={true} readOnly />
                                 <span>
-                                    <strong>QR only</strong> — no password, no admin page access. Only an Admin QR can be made.
+                                    <strong>QR only</strong> ? no password, no admin page access. Only Super Admin can create full login admins.
                                 </span>
                             </label>
                         </div>
