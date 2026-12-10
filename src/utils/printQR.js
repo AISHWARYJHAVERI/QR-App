@@ -34,7 +34,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
             name: item.name,
             city: item.city,
             days: item.days,
-            group: item.group,
+            group: item.group !== undefined && item.group !== null ? item.group : (item.role === 'None' ? '' : item.role),
             eventDates
           });
         }).join('');
