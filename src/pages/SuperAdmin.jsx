@@ -34,6 +34,8 @@ const SuperAdmin = () => {
   const [admins, setAdmins] = useState([]);
   const [permissions, setPermissions] = useState({});
   const [savingSettings, setSavingSettings] = useState(false);
+  const [savingPermissions, setSavingPermissions] = useState(false);
+  const [permissionsMessage, setPermissionsMessage] = useState('');
   const [settingsMessage, setSettingsMessage] = useState('');
 
   const [newPassword, setNewPassword] = useState('');
@@ -162,6 +164,51 @@ const SuperAdmin = () => {
     }));
   };
 
+
+  const handleSelectAllPermissions = (field, value) => {
+    setPermissions(prev => {
+      const next = { ...prev };
+      admins.forEach((admin) => {
+        next[admin.id] = {
+          username: admin.username,
+          scanOverride: field === 'scanOverride' ? value : !!(next[admin.id]?.scanOverride ?? prev[admin.id]?.scanOverride),
+          pageAccess: field === 'pageAccess' ? value : !!(next[admin.id]?.pageAccess ?? prev[admin.id]?.pageAccess),
+        };
+      });
+      return next;
+    });
+  };
+
+  const handleSavePermissions = async () => {
+    setPermissionsMessage('');
+    setSavingPermissions(true);
+    const payloadPermissions = admins.map(a => ({
+      id: a.id,
+      username: a.username,
+      name: a.name,
+      phone: a.phone || '',
+      ...(permissions[a.id] || {}),
+    }));
+    try {
+      const nums = days.map(Number);
+      const eventMonth = Number(month);
+      const eventYear = Number(year);
+      const cleanTimes = times.map(t => String(t || '').replace(/\s+/g, ''));
+      const response = await axios.put('/api/super-admin/settings', {
+        days: nums,
+        month: eventMonth,
+        year: eventYear,
+        times: cleanTimes,
+        permissions: payloadPermissions,
+      }, { headers: authHeaders() });
+      if (response.data?.permissions) setPermissions(response.data.permissions);
+      setPermissionsMessage('Permissions saved.');
+    } catch (err) {
+      setPermissionsMessage(err.response?.data?.error || 'Could not save permissions.');
+    } finally {
+      setSavingPermissions(false);
+    }
+  };
   const handleSettingsSave = async (e) => {
     e.preventDefault();
     setSettingsMessage('');
@@ -378,11 +425,35 @@ const SuperAdmin = () => {
           <div className="sa-table-wrap">
             <table className="sa-table">
               <thead>
-                <tr><th>Admin</th><th>Scan anytime</th><th>Page access</th></tr>
+                <tr>
+                  <th>Admin</th>
+                  <th>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}>
+                      <span>Scan anytime</span>
+                      <input
+                        type="checkbox"
+                        title="Select all Scan anytime"
+                        checked={admins.length > 0 && admins.every(a => !!permissions[a.id]?.scanOverride)}
+                        onChange={e => handleSelectAllPermissions('scanOverride', e.target.checked)}
+                      />
+                    </div>
+                  </th>
+                  <th>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', justifyContent: 'center' }}>
+                      <span>Page access</span>
+                      <input
+                        type="checkbox"
+                        title="Select all Page access"
+                        checked={admins.length > 0 && admins.every(a => !!permissions[a.id]?.pageAccess)}
+                        onChange={e => handleSelectAllPermissions('pageAccess', e.target.checked)}
+                      />
+                    </div>
+                  </th>
+                </tr>
               </thead>
               <tbody>
                 {admins.length === 0 ? (
-                  <tr><td colSpan="3" className="sa-muted">No normal admins found.</td></tr>
+                  <tr><td colSpan="3" className="sa-muted">No admins found.</td></tr>
                 ) : admins.map(admin => (
                   <tr key={admin.id}>
                     <td><strong>{admin.username}</strong><small>{admin.name || admin.role || ''}</small></td>
@@ -393,7 +464,13 @@ const SuperAdmin = () => {
               </tbody>
             </table>
           </div>
-          <div className="sa-hint">“Scan anytime” lets that admin’s QR scan outside the saved days/times. “Page access” is off for everyone except you unless you turn it on.</div>
+          <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginTop: '1rem', flexWrap: 'wrap' }}>
+            <button type="button" className="sa-primary" onClick={handleSavePermissions} disabled={savingPermissions}>
+              {savingPermissions ? 'Saving...' : 'Save Permissions'}
+            </button>
+            {permissionsMessage && <div className="sa-note" style={{ margin: 0 }}>{permissionsMessage}</div>}
+          </div>
+          <div className="sa-hint">"Scan anytime" lets that admin's QR scan outside the saved days/times. "Page access" is off for everyone except you unless you turn it on. Use Save Permissions after changes.</div>
         </section>
 
         <section className="sa-card sa-wide">
