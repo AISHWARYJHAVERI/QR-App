@@ -531,14 +531,14 @@ const SuperAdmin = () => {
             <p className="super-qr-subtitle">Scans anytime, anywhere, with no warning.</p>
             <div className="super-qr-identity">
               <strong>Aishwary</strong>
-              <span>Super Admin · Full access</span>
+              <span>Super Admin | Full access</span>
             </div>
             <div className="sa-qr-actions">
               <button className="sa-primary" onClick={makeSuperQr}><i className="pi pi-refresh"></i> Regenerate</button>
               <button
                 className="sa-secondary"
                 onClick={() => printQRCards({
-                  items: [{ name: 'Aishwary', role: 'Super Admin', phone: '', times, days: [], group: '' }],
+                  items: [{ name: 'Aishwary', role: 'Super Admin', phone: '', times, days: [], group: 'Super Admin' }],
                   type: 'S',
                   eventDates: days.map(Number),
                 })}
