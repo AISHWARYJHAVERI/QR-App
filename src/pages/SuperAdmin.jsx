@@ -538,7 +538,7 @@ const SuperAdmin = () => {
               <button
                 className="sa-secondary"
                 onClick={() => printQRCards({
-                  items: [{ name: 'Aishwary', role: 'Super Admin', phone: '', times, days: [], group: 'Super Admin' }],
+                  items: [{ name: 'Aishwary Jhaveri', role: 'Super Admin', phone: '', times, days: [], group: 'Super Admin' }],
                   type: 'S',
                   eventDates: days.map(Number),
                 })}
