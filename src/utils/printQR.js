@@ -233,6 +233,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       border-color: #d97706;
       box-shadow: 0 1px 4px rgba(180, 83, 9, 0.2);
       padding: 1mm;
+      margin-bottom: 2mm;
     }
     .super-admin-card .person-group.super-role {
       background: linear-gradient(135deg, #7c2d12 0%, #b45309 100%);
@@ -242,7 +243,8 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       letter-spacing: 0.14em;
       padding: 0.7mm 3mm;
       border-radius: 4px;
-      margin-bottom: 0.8mm;
+      margin-top: 0.3mm;
+      margin-bottom: 1.2mm;
       box-shadow: 0 1px 3px rgba(124, 45, 18, 0.28);
       border: 0.4px solid #fbbf24;
     }
@@ -252,6 +254,7 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       color: #7c2d12;
       letter-spacing: 0.05em;
       line-height: 1.1;
+      margin-top: 0.2mm;
       margin-bottom: 0.6mm;
       text-shadow: 0 0.2mm 0 rgba(255,255,255,0.5);
     }
