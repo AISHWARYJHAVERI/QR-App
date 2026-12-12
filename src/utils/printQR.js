@@ -27,6 +27,10 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       const pagesHtml = pages.map((pageItems, pageIndex) => {
         const cardsHtml = pageItems.map((item, idx) => {
           const absoluteIndex = pageIndex * CARDS_PER_PAGE + idx;
+          const roleLabel = (item.group !== undefined && item.group !== null && String(item.group).trim() && String(item.group).trim().toLowerCase() !== 'none')
+            ? item.group
+            : ((item.role && String(item.role).trim() && String(item.role).toLowerCase() !== 'none') ? item.role : (item.group ?? ''));
+          const isSuper = type === 'S' || String(roleLabel).trim().toLowerCase() === 'super admin';
           return buildCardHtml({
             bannerUrl,
             qrImageUrl: buildQRImageUrl(buildQRData(item, type), qrSize),
@@ -34,8 +38,9 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
             name: item.name,
             city: item.city,
             days: item.days,
-            group: (item.group !== undefined && item.group !== null && String(item.group).trim() && String(item.group).trim().toLowerCase() !== 'none') ? item.group : ((item.role && String(item.role).trim() && String(item.role).toLowerCase() !== 'none') ? item.role : (item.group ?? '')),
-            eventDates
+            group: roleLabel,
+            eventDates,
+            isSuper
           });
         }).join('');
 
@@ -214,6 +219,45 @@ export const printQRCards = ({ items, type, eventDates = [] }) => {
       margin-bottom: 0.5mm;
       max-width: 96%;
       word-break: break-word;
+    }
+    .super-admin-card {
+      border-color: #b45309;
+      background: linear-gradient(180deg, #fffdf8 0%, #FAF3E0 45%, #f6ead0 100%);
+      box-shadow: 0 1px 4px rgba(146, 64, 14, 0.18);
+    }
+    .super-admin-card .card-header-banner {
+      background: linear-gradient(180deg, #fffaf0 0%, #f7ecd3 100%);
+      border-bottom-color: #b45309;
+    }
+    .super-admin-card .qr-wrap {
+      border-color: #d97706;
+      box-shadow: 0 1px 4px rgba(180, 83, 9, 0.2);
+      padding: 1mm;
+    }
+    .super-admin-card .person-group.super-role {
+      background: linear-gradient(135deg, #7c2d12 0%, #b45309 100%);
+      color: #fff8e7;
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      padding: 0.7mm 3mm;
+      border-radius: 4px;
+      margin-bottom: 0.8mm;
+      box-shadow: 0 1px 3px rgba(124, 45, 18, 0.28);
+      border: 0.4px solid #fbbf24;
+    }
+    .super-admin-card .person-name.super-name {
+      font-size: 16px;
+      font-weight: 900;
+      color: #7c2d12;
+      letter-spacing: 0.05em;
+      line-height: 1.1;
+      margin-bottom: 0.6mm;
+      text-shadow: 0 0.2mm 0 rgba(255,255,255,0.5);
+    }
+    .super-admin-card .card-footer {
+      border-top-color: #b45309;
+      background: linear-gradient(180deg, #f8efda 0%, #f3e6c8 100%);
     }
     .person-city {
       font-size: 9.5px;
@@ -444,19 +488,20 @@ const buildDaysHtml = (days, eventDates = []) => {
   return `<div class="person-days"><span class="days-label">Allowed Days</span><div class="days-chips">${chips}</div></div>`;
 };
 
-const buildCardHtml = ({ bannerUrl, qrImageUrl, eager = true, name, city, days, group, eventDates = [] }) => {
+const buildCardHtml = ({ bannerUrl, qrImageUrl, eager = true, name, city, days, group, eventDates = [], isSuper = false }) => {
+  const roleText = group && String(group).trim() && String(group).trim().toLowerCase() !== 'none' ? String(group).toUpperCase() : '';
   return `
   <div class="card-slot">
-  <div class="card">
+  <div class="card ${isSuper ? 'super-admin-card' : ''}">
     <div class="card-header-banner">
-      <img class="banner-img" src="${escapeHtml(bannerUrl)}" alt="શ્રી પાટણ વિશા શ્રીમાળી સોની જ્ઞાતિ, પાટણ" loading="eager" />
+      <img class="banner-img" src="${escapeHtml(bannerUrl)}" alt="Event Banner" loading="eager" />
     </div>
     <div class="card-body">
       <div class="qr-wrap">
         <img class="qr-img" src="${eager ? qrImageUrl : PLACEHOLDER_GIF}" data-src="${qrImageUrl}" alt="QR Code"/>
       </div>
-      ${group && String(group).trim() && String(group).trim().toLowerCase() !== 'none' ? `<div class="person-group">${escapeHtml(String(group).toUpperCase())}</div>` : ''}
-      <div class="person-name">${escapeHtml(name || '')}</div>
+      ${roleText ? `<div class="person-group ${isSuper ? 'super-role' : ''}">${escapeHtml(roleText)}</div>` : ''}
+      <div class="person-name ${isSuper ? 'super-name' : ''}">${escapeHtml(name || '')}</div>
       ${city ? `<div class="person-city">${escapeHtml(city)}</div>` : ''}
       ${buildDaysHtml(days, eventDates)}
     </div>
