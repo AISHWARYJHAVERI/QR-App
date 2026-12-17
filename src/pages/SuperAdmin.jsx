@@ -411,7 +411,7 @@ const SuperAdmin = () => {
               {times.map((time, i) => (
                 <label key={i}>
                   <span>{['Morning', 'Afternoon', 'Evening', 'Night'][i]}</span>
-                  <input type="text" value={time} onChange={e => setTimes(prev => prev.map((x, j) => j === i ? e.target.value : x))} />
+                  <input type="text" value={time} disabled onChange={e => setTimes(prev => prev.map((x, j) => j === i ? e.target.value : x))} />
                 </label>
               ))}
             </div>
