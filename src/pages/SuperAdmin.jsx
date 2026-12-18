@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { buildQRData, buildQRImageUrl, DEFAULT_QR_TIMES, QR_TIME_SLOT_LABELS, formatTimeRangeAmPm, normalizeQRTimes } from '../utils/qrDates';
@@ -31,6 +31,12 @@ const SuperAdmin = () => {
   const [month, setMonth] = useState(() => readLocal('qr_event_month', [String(DEFAULT_EVENT_MONTH)])[0]);
   const [year, setYear] = useState(() => readLocal('qr_event_year', [String(DEFAULT_EVENT_YEAR)])[0]);
   const [times, setTimes] = useState(() => [...DEFAULT_QR_TIMES]);
+  const [scanEnabled, setScanEnabled] = useState(true);
+  const [timeValidationEnabled, setTimeValidationEnabled] = useState(true);
+  const [savingControl, setSavingControl] = useState('');
+  const [controlMessage, setControlMessage] = useState('');
+  const [controlError, setControlError] = useState(null);
+  const controlVersion = useRef(0);
   const [admins, setAdmins] = useState([]);
   const [permissions, setPermissions] = useState({});
   const [savingSettings, setSavingSettings] = useState(false);
@@ -84,6 +90,8 @@ const SuperAdmin = () => {
     setMonth(nextMonth);
     setYear(nextYear);
     setTimes(nextTimes);
+    setScanEnabled(data.scanEnabled !== false);
+    setTimeValidationEnabled(data.timeValidationEnabled !== false);
     setPermissions(savedPermissions || {});
     setAdmins(savedAdmins || []);
     localStorage.setItem('qr_event_dates', JSON.stringify(nextDays.map(Number)));
@@ -117,6 +125,27 @@ const SuperAdmin = () => {
     verify();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Show switch changes made on the scanner's control page or another device.
+  useEffect(() => {
+    if (!authed) return undefined;
+    const refresh = async () => {
+      if (document.hidden) return;
+      const version = controlVersion.current;
+      try {
+        const { data } = await axios.get('/api/super-admin/controls', { headers: { Authorization: `Bearer ${token}` } });
+        if (version !== controlVersion.current) return; // a switch was pressed meanwhile
+        setScanEnabled(data.scanEnabled);
+        setTimeValidationEnabled(data.timeValidationEnabled);
+      } catch { /* pressing a switch reports any problem */ }
+    };
+    const timer = setInterval(refresh, 10000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [authed, token]);
 
   const handleLogout = async () => {
     try {
@@ -249,6 +278,38 @@ const SuperAdmin = () => {
       setSavingPermissions(false);
     }
   };
+
+  // Each press saves only that switch, straight to the scanner.
+  const handleToggleControl = async (field, value) => {
+    const name = field === 'scanEnabled' ? 'Scanning' : 'Time validation';
+    controlVersion.current += 1;
+    setControlMessage('');
+    setControlError(null);
+    setSavingControl(field);
+    try {
+      const { data } = await axios.put('/api/super-admin/controls', { [field]: value }, { headers: authHeaders() });
+      setScanEnabled(data.scanEnabled);
+      setTimeValidationEnabled(data.timeValidationEnabled);
+      setControlMessage(`${name} is now ${value ? 'ON' : 'OFF'} in both apps.`);
+    } catch (err) {
+      const status = err.response?.status;
+      const expired = status === 401;
+      setControlError({
+        field,
+        value,
+        category: expired ? 'Login' : status ? 'Scanner sync' : 'Connection',
+        title: `${name} may not have turned ${value ? 'ON' : 'OFF'}.`,
+        fix: expired
+          ? 'Your login has expired. Log out, log in again, then press the switch.'
+          : `The change was not confirmed (${err.response?.data?.error || 'no internet or server not reachable'}). Press Try again.`,
+        canRetry: !expired,
+      });
+    } finally {
+      controlVersion.current += 1;
+      setSavingControl('');
+    }
+  };
+
   const handleSettingsSave = async (e) => {
     e.preventDefault();
     setSettingsMessage('');
@@ -394,6 +455,61 @@ const SuperAdmin = () => {
       </div>
 
       <div className="sa-grid">
+        <section className="sa-card sa-wide">
+          <h2><i className="pi pi-power-off"></i> Live Scan Controls</h2>
+          <div className="sa-hint">A switch works the moment you press it, in this app and in QR Scan. No Save needed.</div>
+          {controlError && (
+            <div className="sa-alert" role="alert">
+              <div className="sa-alert-tags"><span>High priority · Important</span><span>{controlError.category}</span></div>
+              <strong>{controlError.title}</strong>
+              <p>{controlError.fix}</p>
+              <div className="sa-alert-actions">
+                {controlError.canRetry && (
+                  <button type="button" className="sa-secondary" onClick={() => handleToggleControl(controlError.field, controlError.value)}>Try again</button>
+                )}
+                <button type="button" className="sa-secondary" onClick={() => setControlError(null)}>Ignore</button>
+              </div>
+            </div>
+          )}
+          {[
+            {
+              field: 'scanEnabled',
+              name: 'Scanning',
+              on: scanEnabled,
+              text: scanEnabled
+                ? 'Scanner is open. Users can log in and scan.'
+                : 'Scanner is closed. Login shows "Time is over". Only Super Admin can enter.',
+            },
+            {
+              field: 'timeValidationEnabled',
+              name: 'Time validation',
+              on: timeValidationEnabled,
+              text: timeValidationEnabled
+                ? 'Scans work only on the event dates and inside the time slots below.'
+                : 'Dates and times are not checked. Any QR App code scans on any day, at any time.',
+            },
+          ].map(({ field, name, on, text }) => (
+            <div className="sa-live-row" key={field}>
+              <div>
+                <strong>{name}</strong>
+                <small>{text}</small>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={on}
+                aria-label={name}
+                className="sa-switch"
+                disabled={!!savingControl}
+                onClick={() => handleToggleControl(field, !on)}
+              >
+                {savingControl === field ? 'Saving…' : on ? 'ON' : 'OFF'}
+              </button>
+            </div>
+          ))}
+          {controlMessage && <div className="sa-note" role="status">{controlMessage}</div>}
+        </section>
+
         <section className="sa-card">
           <h2><i className="pi pi-user"></i> Credentials</h2>
           <div className="sa-id-row">
@@ -444,7 +560,7 @@ const SuperAdmin = () => {
                 </label>
               ))}
             </div>
-            <div className="sa-section-label">Time slots (IST, HH:mm-HH:mm) ? applies in real time to scanning</div>
+            <div className="sa-section-label">Time slots (IST, HH:mm-HH:mm) — applies in real time to scanning</div>
             <div className="sa-fields-four">
               {times.map((time, i) => {
                 const fallback = QR_TIME_SLOT_LABELS[i] || { label: `Slot ${i + 1}` };

@@ -7,6 +7,9 @@ const superAdminSettingsSchema = new mongoose.Schema({
   year: { type: Number, default: 2026 },
   times: { type: [String], default: [] },
   permissions: { type: Object, default: {} },
+  // Real-time controls (Super Admin panel)
+  scanEnabled: { type: Boolean, default: true },
+  timeValidationEnabled: { type: Boolean, default: true },
 }, { timestamps: true });
 
 export default mongoose.model('SuperAdminSettings', superAdminSettingsSchema);

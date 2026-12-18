@@ -4,7 +4,7 @@ import SuperAdmin from '../models/SuperAdmin.js';
 import SuperAdminSettings from '../models/SuperAdminSettings.js';
 import Admin from '../models/Admin.js';
 import { requireSuperAdmin } from '../middleware/superAdmin.js';
-import { readScannerWindow, syncScannerWindow } from '../utils/syncScanner.js';
+import { readScannerWindow, readSwitches, syncScannerSwitches, syncScannerWindow } from '../utils/syncScanner.js';
 import { backfillLegacyOrigins } from '../utils/adminOrigins.js';
 
 const router = Router();
@@ -117,6 +117,8 @@ const buildSettingsPayload = async (settings) => {
       const normalized = normalizeTimes(settings.times);
       return normalized || [...DEFAULT_TIMES];
     })(),
+    scanEnabled: settings.scanEnabled !== false,
+    timeValidationEnabled: settings.timeValidationEnabled !== false,
     permissions: settings.permissions || {},
     admins: admins.map(a => ({
       id: a._id.toString(),
@@ -223,11 +225,40 @@ router.get('/sync-from-scanner', requireSuperAdmin, async (req, res) => {
     settings.year = year;
     settings.times = times;
     settings.permissions = permissions;
+    Object.assign(settings, readSwitches(scanner));
     await settings.save();
 
     res.json(await buildSettingsPayload(settings));
   } catch (err) {
     res.status(502).json({ error: `Could not read scanner settings: ${err.message}` });
+  }
+});
+
+// Live switches. The scanner holds the real value; the copy saved here is only
+// a fallback for when the scanner cannot be reached.
+router.get('/controls', requireSuperAdmin, async (req, res) => {
+  try {
+    res.json(readSwitches(await readScannerWindow()));
+  } catch (err) {
+    res.status(502).json({ error: err.message });
+  }
+});
+
+router.put('/controls', requireSuperAdmin, async (req, res) => {
+  const switches = {};
+  for (const name of ['scanEnabled', 'timeValidationEnabled']) {
+    if (typeof req.body?.[name] === 'boolean') switches[name] = req.body[name];
+  }
+  if (!Object.keys(switches).length) {
+    return res.status(400).json({ error: 'Choose a switch to turn ON or OFF' });
+  }
+  try {
+    const saved = await syncScannerSwitches(switches);
+    await getSettings();
+    await SuperAdminSettings.updateOne({ key: 'main' }, { $set: saved });
+    res.json(saved);
+  } catch (err) {
+    res.status(502).json({ error: err.message });
   }
 });
 

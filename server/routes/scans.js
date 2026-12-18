@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import Scan from '../models/Scan.js';
 import { requireSuperAdmin } from '../middleware/superAdmin.js';
-import { readScannerWindow } from '../utils/syncScanner.js';
+import SuperAdminSettings from '../models/SuperAdminSettings.js';
+import { readScannerWindow, readSwitches, SYNC_KEY } from '../utils/syncScanner.js';
 
 const router = Router();
 
@@ -86,11 +87,32 @@ const normalizeControlSlots = (slots) => {
 };
 
 const loadControlWindow = async () => {
-  const data = await readScannerWindow();
+  let scanner = null;
+  let local = null;
+  try {
+    scanner = await readScannerWindow();
+  } catch {
+    // Scanner unreachable: use the last copy saved here. With no copy, fail closed.
+    local = await SuperAdminSettings.findOne({ key: 'main' }).lean();
+    if (!local) throw new Error('No scan settings available');
+  }
+  const { scanEnabled, timeValidationEnabled } = scanner
+    ? readSwitches(scanner)
+    : { scanEnabled: local.scanEnabled !== false, timeValidationEnabled: local.timeValidationEnabled !== false };
+
+  const localTimes = Array.isArray(local?.times) && local.times.length === 4
+    ? local.times.map((t, i) => {
+        const [start, end] = String(t || '').split('-');
+        const keys = ['morning','afternoon','evening','night'];
+        return { key: keys[i], label: SLOT_LABELS[keys[i]], start, end, enabled: true };
+      })
+    : null;
+
   return {
-    enabled: data.enabled !== false,
-    slots: normalizeControlSlots(data.slots),
-    timezone: String(data.timezone || 'Asia/Kolkata'),
+    enabled: timeValidationEnabled && scanner?.enabled !== false,
+    scanEnabled,
+    slots: normalizeControlSlots((scanner && scanner.slots) || localTimes || []),
+    timezone: String((scanner && scanner.timezone) || 'Asia/Kolkata'),
   };
 };
 
@@ -163,10 +185,12 @@ router.post('/', async (req, res) => {
     }
     const at = scannedAt ? new Date(scannedAt) : new Date();
 
-    // Live source of truth: QR-Scan control-panel slots. Every scan reads the
-    // current saved window, so Super Admin changes apply immediately. When the
-    // scanner settings cannot be read we fail closed rather than guess.
+    // Live source of truth: QR-Scan control-panel slots and switches. Every scan
+    // reads the current values, so Super Admin changes apply immediately.
     const privileged = isPrivilegedQr(qrValue);
+    // Scans forwarded by the scanner already passed every rule there, including
+    // the Super Admin exemption, so they are recorded without a second check.
+    const verifiedByScanner = req.get('x-sync-key') === SYNC_KEY;
     let scanWindow;
     try {
       scanWindow = await loadControlWindow();
@@ -177,8 +201,16 @@ router.post('/', async (req, res) => {
       });
     }
 
+    // Master switch OFF: no QR type bypasses it.
+    if (!scanWindow.scanEnabled && !verifiedByScanner) {
+      return res.status(403).json({
+        error: 'Time is over. Scanning is closed.',
+        code: 'SCANNING_CLOSED',
+      });
+    }
+
     const activeSlot = scanWindow.enabled ? getActiveSlot(scanWindow.slots, at) : null;
-    if (scanWindow.enabled && !privileged && !activeSlot) {
+    if (scanWindow.enabled && !privileged && !verifiedByScanner && !activeSlot) {
       return res.status(403).json({
         error: slotMessage(scanWindow.slots, scanWindow.timezone),
         code: 'SCAN_WINDOW_CLOSED',
