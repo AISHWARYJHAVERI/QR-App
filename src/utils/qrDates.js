@@ -10,8 +10,6 @@ export const QR_TIME_SLOT_LABELS = [
   { key: 'snacks', label: 'Light Evening Snacks', display: '5:00 PM - 6:00 PM' },
   { key: 'dinner', label: 'Dinner / Night', display: '7:00 PM - 10:00 PM' },
 ];
-const LEGACY_QR_TIMES = ['09:00-12:00', '13:00-16:00', '17:00-20:00', '21:00-23:00'];
-
 const pad = (n) => String(n).padStart(2, '0');
 
 export const normalizeQRTimes = (times) => {
@@ -24,16 +22,13 @@ export const normalizeQRTimes = (times) => {
   return result;
 };
 
-const sameTimes = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
-export const isLegacyQRTimes = (times) => sameTimes(normalizeQRTimes(times), LEGACY_QR_TIMES);
-
 export const loadQRTimes = () => {
   try {
     if (typeof localStorage !== 'undefined') {
-      // Remove old default slots so they never come back.
+      // Drop the stale key from older builds; only the current key is used.
       localStorage.removeItem('qr_event_times');
       const saved = normalizeQRTimes(JSON.parse(localStorage.getItem(TIMES_KEY)));
-      if (saved.length === 4 && !isLegacyQRTimes(saved)) return saved;
+      if (saved.length === 4) return saved;
     }
   } catch { /* bad saved value - use defaults */ }
   return [...DEFAULT_QR_TIMES];

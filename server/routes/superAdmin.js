@@ -29,7 +29,6 @@ const normalizeYear = (value) => {
 };
 
 const DEFAULT_TIMES = ['07:30-10:00', '12:00-15:00', '17:00-18:00', '19:00-22:00'];
-const LEGACY_TIMES = ['09:00-12:00', '13:00-16:00', '17:00-20:00', '21:00-23:00'];
 
 const toMinutes = (hhmm) => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ''));
@@ -70,8 +69,6 @@ const normalizeTimes = (times) => {
   });
   if (normalized.some(p => !p)) return null;
   if (new Set(normalized).size !== 4) return null;
-  // Never allow old legacy defaults to return.
-  if (JSON.stringify(normalized) === JSON.stringify(LEGACY_TIMES)) return [...DEFAULT_TIMES];
   return normalized;
 };
 
