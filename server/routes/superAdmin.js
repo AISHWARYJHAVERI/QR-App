@@ -28,17 +28,51 @@ const normalizeYear = (value) => {
   return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null;
 };
 
-const PERMANENT_TIMES = ['07:30-10:00', '12:00-15:00', '17:00-18:00', '19:00-22:00'];
+const DEFAULT_TIMES = ['07:30-10:00', '12:00-15:00', '17:00-18:00', '19:00-22:00'];
 const LEGACY_TIMES = ['09:00-12:00', '13:00-16:00', '17:00-20:00', '21:00-23:00'];
+
+const toMinutes = (hhmm) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ''));
+  if (!m) return null;
+  const h = Number(m[1]); const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return h * 60 + min;
+};
+
+const normalizeClock = (raw) => {
+  const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+  let m = s.match(/^(\d{1,2}):(\d{2})$/);
+  if (m) {
+    const h = Number(m[1]); const min = Number(m[2]);
+    if (h > 23 || min > 59) return null;
+    return `${String(h).padStart(2,'0')}:${String(min).padStart(2,'0')}`;
+  }
+  m = s.match(/^(\d{1,2}):(\d{2})(AM|PM)$/);
+  if (m) {
+    let h = Number(m[1]); const min = Number(m[2]); const ap = m[3];
+    if (h < 1 || h > 12 || min > 59) return null;
+    if (ap === 'AM') h = h === 12 ? 0 : h; else h = h === 12 ? 12 : h + 12;
+    return `${String(h).padStart(2,'0')}:${String(min).padStart(2,'0')}`;
+  }
+  return null;
+};
 
 const normalizeTimes = (times) => {
   if (!Array.isArray(times) || times.length !== 4) return null;
-  const list = times.map(v => String(v || '').replace(/\s+/g, ''));
-  if (list.some(t => !TIME_RE.test(t))) return null;
-  if (new Set(list).size !== 4) return null;
-  // Force permanent slots and reject legacy defaults.
-  if (JSON.stringify(list) === JSON.stringify(LEGACY_TIMES)) return [...PERMANENT_TIMES];
-  return JSON.stringify(list) === JSON.stringify(PERMANENT_TIMES) ? list : [...PERMANENT_TIMES];
+  const normalized = times.map(v => {
+    const raw = String(v || '').trim();
+    const parts = raw.split('-').map(x => x.trim()).filter(Boolean);
+    if (parts.length !== 2) return null;
+    const start = normalizeClock(parts[0]);
+    const end = normalizeClock(parts[1]);
+    if (!start || !end || start === end) return null;
+    return `${start}-${end}`;
+  });
+  if (normalized.some(p => !p)) return null;
+  if (new Set(normalized).size !== 4) return null;
+  // Never allow old legacy defaults to return.
+  if (JSON.stringify(normalized) === JSON.stringify(LEGACY_TIMES)) return [...DEFAULT_TIMES];
+  return normalized;
 };
 
 const normalizePermissions = (permissions) => {
@@ -82,7 +116,10 @@ const buildSettingsPayload = async (settings) => {
     days: settings.days || [],
     month: settings.month || 12,
     year: settings.year || 2026,
-    times: (Array.isArray(settings.times) && settings.times.length === 4 && JSON.stringify(settings.times.map(String)) === JSON.stringify(PERMANENT_TIMES)) ? settings.times.map(String) : [...PERMANENT_TIMES],
+    times: (() => {
+      const normalized = normalizeTimes(settings.times);
+      return normalized || [...DEFAULT_TIMES];
+    })(),
     permissions: settings.permissions || {},
     admins: admins.map(a => ({
       id: a._id.toString(),

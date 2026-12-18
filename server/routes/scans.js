@@ -1,8 +1,20 @@
 import { Router } from 'express';
 import Scan from '../models/Scan.js';
 import { requireSuperAdmin } from '../middleware/superAdmin.js';
+import { readScannerWindow } from '../utils/syncScanner.js';
 
 const router = Router();
+
+let settingsCache = { at: 0, data: null };
+const SETTINGS_TTL_MS = 5 * 1000;
+
+const getControlSettings = async () => {
+  const now = Date.now();
+  if (settingsCache.data && (now - settingsCache.at) < SETTINGS_TTL_MS) return settingsCache.data;
+  const data = await readScannerWindow();
+  settingsCache = { at: now, data };
+  return data;
+};
 
 const qrToday = (when) => {
   const formatter = new Intl.DateTimeFormat('en-CA', {
@@ -57,47 +69,149 @@ const qrMinutes = (when) => {
   return Number(parts.hour) * 60 + Number(parts.minute);
 };
 
-// Validates the time ranges embedded in the QR. Admin QRs (type A) are exempt.
-const timeStatus = (qrValue, when) => {
+const DEFAULT_TIMES = ['07:30-10:00', '12:00-15:00', '17:00-18:00', '19:00-22:00'];
+const LEGACY_TIMES = ['09:00-12:00', '13:00-16:00', '17:00-20:00', '21:00-23:00'];
+const SLOT_META = [
+  { key: 'morning', label: 'Breakfast' },
+  { key: 'afternoon', label: 'Lunch' },
+  { key: 'evening', label: 'Evening Snacks' },
+  { key: 'night', label: 'Dinner' },
+];
+
+const parseRange = (value) => {
+  const m = /^(d{1,2}:d{2})-(d{1,2}:d{2})$/.exec(String(value || '').replace(/s+/g, ''));
+  if (!m) return null;
+  const start = toMinutes(m[1]);
+  const end = toMinutes(m[2]);
+  if (start === null || end === null || start === end) return null;
+  const [sh, sm] = m[1].split(':');
+  const [eh, em] = m[2].split(':');
+  return { start: `${String(Number(sh)).padStart(2,'0')}:${sm}`, end: `${String(Number(eh)).padStart(2,'0')}:${em}` };
+};
+
+const normalizeTimes = (times) => {
+  if (!Array.isArray(times) || times.length !== 4) return null;
+  const parsed = times.map(parseRange);
+  if (parsed.some(p => !p)) return null;
+  const normalized = parsed.map(p => `${p.start}-${p.end}`);
+  if (new Set(normalized).size !== 4) return null;
+  if (JSON.stringify(normalized) === JSON.stringify(LEGACY_TIMES)) return DEFAULT_TIMES.map(parseRange);
+  return parsed;
+};
+
+const slotsFromTimes = (times) => {
+  const ranges = normalizeTimes(times) || normalizeTimes(DEFAULT_TIMES);
+  return SLOT_META.map((meta, i) => ({
+    key: meta.key,
+    label: meta.label,
+    start: ranges[i].start,
+    end: ranges[i].end,
+    enabled: true,
+  }));
+};
+
+const DEFAULT_SLOTS = slotsFromTimes(DEFAULT_TIMES);
+
+const loadActiveSlots = async () => {
+  // Real-time source of truth: Super Admin settings saved in QR app DB.
+  try {
+    const settings = await SuperAdminSettings.findOne({ key: 'main' }).lean();
+    const ranges = normalizeTimes(settings?.times);
+    if (ranges) return slotsFromTimes(ranges.map(r => `${r.start}-${r.end}`));
+  } catch {
+    // fall back below
+  }
+  // Fallback: scanner synced settings (if available), then defaults.
+  try {
+    const control = await getControlSettings();
+    const fromControl = Array.isArray(control?.slots) ? control.slots : null;
+    if (fromControl && fromControl.length) return normalizeSlots(fromControl);
+  } catch {
+    // ignore
+  }
+  return DEFAULT_SLOTS;
+};
+
+const formatTime = (value) => {
+  const minutes = toMinutes(value);
+  if (minutes === null) return String(value || '');
+  const hours24 = Math.floor(minutes / 60);
+  const mins = String(minutes % 60).padStart(2, '0');
+  const suffix = hours24 >= 12 ? 'PM' : 'AM';
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  return `${hours12}:${mins} ${suffix}`;
+};
+
+const inTimeRange = (minutes, slot) => {
+  const start = toMinutes(slot.start);
+  const end = toMinutes(slot.end);
+  if (start === null || end === null) return false;
+  if (end >= start) return minutes >= start && minutes <= end;
+  return minutes >= start || minutes <= end;
+};
+
+const normalizeSlots = (slots) => {
+  const incoming = Array.isArray(slots) ? slots : [];
+  return DEFAULT_SLOTS.map((def) => {
+    const found = incoming.find(s => s && s.key === def.key) || {};
+    return {
+      key: def.key,
+      label: def.label,
+      start: toMinutes(found.start) !== null ? found.start : def.start,
+      end: toMinutes(found.end) !== null ? found.end : def.end,
+      enabled: typeof found.enabled === 'boolean' ? found.enabled : def.enabled,
+    };
+  });
+};
+
+const getActiveSlot = (slots, when) => {
+  const minutes = qrMinutes(when);
+  return slots.find((slot) => slot.enabled && inTimeRange(minutes, slot)) || null;
+};
+
+const slotMessage = (slots) => {
+  const text = slots
+    .filter((slot) => slot.enabled)
+    .map((slot) => `${slot.label} ${formatTime(slot.start)}–${formatTime(slot.end)}`)
+    .join(', ');
+  return `Scanning is only allowed during ${text || 'the configured slots'} (Asia/Kolkata).`;
+};
+
+const isPrivilegedQr = (qrValue) => {
   try {
     const data = JSON.parse(qrValue);
-    if (data.type === 'A' || data.type === 'S' || data.override === true) return 'bypass';
-    const ranges = (Array.isArray(data.times) ? data.times : [])
-      .map(value => /^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})$/.exec(String(value || '').replace(/\s+/g, '')))
-      .filter(Boolean)
-      .map(match => ({ start: toMinutes(match[1]), end: toMinutes(match[2]) }))
-      .filter(range => range.start !== null && range.end !== null && range.start !== range.end);
-    if (!ranges.length) return 'missing';
-    const minutes = qrMinutes(when);
-    const allowed = ranges.some(({ start, end }) => (
-      end > start ? minutes >= start && minutes <= end : minutes >= start || minutes <= end
-    ));
-    return allowed ? 'allowed' : 'wrong';
+    return !!(data && data.app === 'QRAPP' && (data.type === 'A' || data.type === 'S' || data.override === true));
   } catch {
-    return 'missing';
+    return false;
   }
 };
 
 router.post('/', async (req, res) => {
   try {
-    const { qrValue, scannedBy, timeSlot, scannedAt } = req.body;
-    if (!qrValue || !timeSlot) {
-      return res.status(400).json({ error: 'qrValue and timeSlot required' });
+    const { qrValue, scannedBy, scannedAt } = req.body;
+    if (!qrValue) {
+      return res.status(400).json({ error: 'qrValue required' });
     }
     const at = scannedAt ? new Date(scannedAt) : new Date();
-    const status = timeStatus(qrValue, at);
-    if (status === 'missing' || status === 'wrong') {
+
+    // Super Admin-configured time slots are the source of truth (real-time).
+    // Every scan checks current saved slots; Super Admin changes apply immediately.
+    // Only Super Admin / Admin-override QRs bypass time slots.
+    const privileged = isPrivilegedQr(qrValue);
+    const slots = normalizeSlots(await loadActiveSlots());
+    const activeSlot = getActiveSlot(slots, at);
+    if (!privileged && !activeSlot) {
       return res.status(403).json({
-        error: status === 'missing'
-          ? 'This QR has no valid time slots.'
-          : 'This QR is not valid at this time.',
-        code: status === 'missing' ? 'QR_TIMES_MISSING' : 'QR_TIME_MISMATCH',
+        error: slotMessage(slots),
+        code: 'SCAN_WINDOW_CLOSED',
+        allowed: { slots, timezone: 'Asia/Kolkata' },
       });
     }
+
     const scan = await Scan.create({
       qrValue,
       scannedBy: scannedBy || '',
-      timeSlot,
+      timeSlot: (activeSlot || DEFAULT_SLOTS[3]).key,
       scannedAt: at,
       dayStatus: computeDayStatus(qrValue, at),
       source: 'scanner',

@@ -39,6 +39,29 @@ export const loadQRTimes = () => {
   return [...DEFAULT_QR_TIMES];
 };
 
+export const parseTimeRange = (range) => {
+  const m = /^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})$/.exec(String(range || '').replace(/\s+/g, ''));
+  if (!m) return null;
+  return { start: m[1], end: m[2] };
+};
+
+export const formatTimeAmPm = (hhmm) => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || '').trim());
+  if (!m) return String(hhmm || '');
+  let h = Number(m[1]);
+  const min = m[2];
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  h = h % 12;
+  if (h === 0) h = 12;
+  return `${h}:${min} ${ampm}`;
+};
+
+export const formatTimeRangeAmPm = (range) => {
+  const p = parseTimeRange(range);
+  if (!p) return String(range || '');
+  return `${formatTimeAmPm(p.start)} - ${formatTimeAmPm(p.end)}`;
+};
+
 export const saveQRTimes = (times) => {
   if (typeof localStorage !== 'undefined') localStorage.setItem(TIMES_KEY, JSON.stringify(times));
 };

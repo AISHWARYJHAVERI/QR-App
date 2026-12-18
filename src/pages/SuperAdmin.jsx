@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { buildQRData, buildQRImageUrl, DEFAULT_QR_TIMES, QR_TIME_SLOT_LABELS } from '../utils/qrDates';
+import { buildQRData, buildQRImageUrl, DEFAULT_QR_TIMES, QR_TIME_SLOT_LABELS, formatTimeRangeAmPm, normalizeQRTimes } from '../utils/qrDates';
 import { printQRCards } from '../utils/printQR';
 import './SuperAdmin.css';
 
@@ -78,7 +78,8 @@ const SuperAdmin = () => {
     const nextDays = Array.isArray(savedDays) && savedDays.length === 4 ? savedDays.map(String) : readLocal('qr_event_dates', DEFAULT_DAYS);
     const nextMonth = String(savedMonth || DEFAULT_EVENT_MONTH);
     const nextYear = String(savedYear || DEFAULT_EVENT_YEAR);
-    const nextTimes = [...DEFAULT_QR_TIMES];
+    const saved = normalizeQRTimes(savedTimes);
+    const nextTimes = saved.length === 4 ? saved : [...DEFAULT_QR_TIMES];
     setDays(nextDays);
     setMonth(nextMonth);
     setYear(nextYear);
@@ -180,6 +181,39 @@ const SuperAdmin = () => {
     });
   };
 
+  const parseTimesOrError = () => {
+    const to24 = (raw) => {
+      const s = String(raw || '').trim().toUpperCase().replace(/\s+/g, '');
+      let m = s.match(/^(\d{1,2}):(\d{2})$/); // 24h
+      if (m) {
+        const h = Number(m[1]), min = Number(m[2]);
+        if (h > 23 || min > 59) return null;
+        return `${String(h).padStart(2,'0')}:${String(min).padStart(2,'0')}`;
+      }
+      m = s.match(/^(\d{1,2}):(\d{2})(AM|PM)$/); // AM/PM
+      if (m) {
+        let h = Number(m[1]); const min = Number(m[2]); const ap = m[3];
+        if (h < 1 || h > 12 || min > 59) return null;
+        if (ap === 'AM') h = h === 12 ? 0 : h;
+        else h = h === 12 ? 12 : h + 12;
+        return `${String(h).padStart(2,'0')}:${String(min).padStart(2,'0')}`;
+      }
+      return null;
+    };
+    const cleanTimes = times.map(t => String(t || '').trim());
+    const parsed = cleanTimes.map(t => {
+      const parts = t.split('-').map(x => x.trim()).filter(Boolean);
+      if (parts.length !== 2) return null;
+      const start = to24(parts[0]);
+      const end = to24(parts[1]);
+      if (!start || !end || start === end) return null;
+      return `${start}-${end}`;
+    });
+    if (parsed.some(p => !p)) return { error: 'Use valid time ranges like 07:30-10:00 or 7:30 AM-10:00 AM.' };
+    if (new Set(parsed).size !== 4) return { error: 'The 4 time ranges must be different.' };
+    return { times: parsed };
+  };
+
   const handleSavePermissions = async () => {
     setPermissionsMessage('');
     setSavingPermissions(true);
@@ -194,16 +228,21 @@ const SuperAdmin = () => {
       const nums = days.map(Number);
       const eventMonth = Number(month);
       const eventYear = Number(year);
-      const cleanTimes = [...DEFAULT_QR_TIMES];
+      const parsed = parseTimesOrError();
+      if (parsed.error) { setPermissionsMessage(parsed.error); return; }
       const response = await axios.put('/api/super-admin/settings', {
         days: nums,
         month: eventMonth,
         year: eventYear,
-        times: cleanTimes,
+        times: parsed.times,
         permissions: payloadPermissions,
       }, { headers: authHeaders() });
+      localStorage.setItem('qr_event_times_v2', JSON.stringify(parsed.times));
+      localStorage.removeItem('qr_event_times');
+      setTimes(parsed.times);
+      makeSuperQr(parsed.times);
       if (response.data?.permissions) setPermissions(response.data.permissions);
-      setPermissionsMessage('Permissions saved.');
+      setPermissionsMessage('Permissions saved. Time slots synced in real time.');
     } catch (err) {
       setPermissionsMessage(err.response?.data?.error || 'Could not save permissions.');
     } finally {
@@ -220,7 +259,9 @@ const SuperAdmin = () => {
     const eventYear = Number(year);
     if (!Number.isInteger(eventMonth) || eventMonth < 1 || eventMonth > 12) { setSettingsMessage('Month must be between 1 and 12.'); return; }
     if (!Number.isInteger(eventYear) || eventYear < 2000 || eventYear > 2100) { setSettingsMessage('Year must be between 2000 and 2100.'); return; }
-    const cleanTimes = [...DEFAULT_QR_TIMES];
+    const parsed = parseTimesOrError();
+    if (parsed.error) { setSettingsMessage(parsed.error); return; }
+    const finalTimes = parsed.times;
 
     setSavingSettings(true);
     const payloadPermissions = admins.map(a => ({
@@ -235,20 +276,20 @@ const SuperAdmin = () => {
         days: nums,
         month: eventMonth,
         year: eventYear,
-        times: cleanTimes,
+        times: finalTimes,
         permissions: payloadPermissions,
       }, { headers: authHeaders() });
       localStorage.setItem('qr_event_dates', JSON.stringify(nums));
       localStorage.setItem('qr_event_month', JSON.stringify([String(eventMonth)]));
       localStorage.setItem('qr_event_year', JSON.stringify([String(eventYear)]));
-      localStorage.setItem('qr_event_times_v2', JSON.stringify(cleanTimes));
+      localStorage.setItem('qr_event_times_v2', JSON.stringify(finalTimes));
       localStorage.removeItem('qr_event_times');
       setDays(nums.map(String));
       setMonth(String(eventMonth));
       setYear(String(eventYear));
-      setTimes(cleanTimes);
-      makeSuperQr(cleanTimes);
-      setSettingsMessage('Saved and synced to the scanner.');
+      setTimes(finalTimes);
+      makeSuperQr(finalTimes);
+      setSettingsMessage('Saved. Time slots synced and applied in real time.');
       if (response.data?.permissions) setPermissions(response.data.permissions);
     } catch (err) {
       setSettingsMessage(err.response?.data?.error || 'Could not save settings.');
@@ -403,14 +444,23 @@ const SuperAdmin = () => {
                 </label>
               ))}
             </div>
-            <div className="sa-section-label">Time slots (IST, permanent)</div>
+            <div className="sa-section-label">Time slots (IST, HH:mm-HH:mm) ? applies in real time to scanning</div>
             <div className="sa-fields-four">
-              {(QR_TIME_SLOT_LABELS.length === 4 ? QR_TIME_SLOT_LABELS : times.map((_, i) => ({ label: ['Morning','Afternoon','Evening','Night'][i], display: times[i] }))).map((slot, i) => (
-                <label key={i}>
-                  <span>{slot.label}</span>
-                  <input type="text" value={slot.display || times[i]} disabled readOnly title={times[i] || DEFAULT_QR_TIMES[i]} />
-                </label>
-              ))}
+              {times.map((time, i) => {
+                const fallback = QR_TIME_SLOT_LABELS[i] || { label: `Slot ${i + 1}` };
+                return (
+                  <label key={i}>
+                    <span>{fallback.label}</span>
+                    <input
+                      type="text"
+                      value={time}
+                      placeholder={DEFAULT_QR_TIMES[i]}
+                      onChange={e => setTimes(prev => prev.map((x, j) => j === i ? e.target.value : x))}
+                    />
+                    <small style={{ display: 'block', marginTop: '0.25rem', color: '#94a3b8' }}>{formatTimeRangeAmPm(time) || fallback.display}</small>
+                  </label>
+                );
+              })}
             </div>
             <button type="submit" className="sa-primary" disabled={savingSettings}>{savingSettings ? 'Saving…' : 'Save & Sync'}</button>
             {settingsMessage && <div className="sa-note">{settingsMessage}</div>}
