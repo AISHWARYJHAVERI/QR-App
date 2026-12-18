@@ -1,10 +1,11 @@
 import { Router } from 'express';
-import { syncScannerWindow } from '../utils/syncScanner.js';
+import { readScannerWindow, syncScannerWindow } from '../utils/syncScanner.js';
 import SuperAdminSettings from '../models/SuperAdminSettings.js';
 
 const router = Router();
+// Seeds for a fresh database only. Live values come from the QR-Scan control
+// panel, which is the single source of truth for scan times.
 const DEFAULT_TIMES = ['07:30-10:00', '12:00-15:00', '17:00-18:00', '19:00-22:00'];
-const LEGACY_TIMES = ['09:00-12:00', '13:00-16:00', '17:00-20:00', '21:00-23:00'];
 
 const toMinutes = (hhmm) => {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm || ''));
@@ -33,16 +34,33 @@ const normalizeTimes = (times) => {
     return `${String(Number(sh)).padStart(2,'0')}:${sm}-${String(Number(eh)).padStart(2,'0')}:${em}`;
   });
   if (new Set(normalized).size !== 4) return null;
-  if (JSON.stringify(normalized) === JSON.stringify(LEGACY_TIMES)) return [...DEFAULT_TIMES];
   return normalized;
 };
 
-// Public read-only endpoint so client UIs can fetch the currently active event dates & times
+const normalizeDays = (days) => {
+  if (!Array.isArray(days) || days.length !== 4) return null;
+  const nums = days.map(Number);
+  if (nums.some(n => Number.isNaN(n) || n < 1 || n > 31)) return null;
+  return new Set(nums).size === 4 ? nums : null;
+};
+
+// Public read-only endpoint so client UIs can fetch the currently active event
+// dates & times. The QR-Scan control panel wins; locally saved values are only
+// a fallback when the scanner is unreachable.
 router.get('/', async (req, res) => {
   try {
-    let settings = await SuperAdminSettings.findOne({ key: 'main' });
-    const days = (settings && Array.isArray(settings.days) && settings.days.length === 4) ? settings.days : [17, 18, 19, 20];
-    const times = normalizeTimes(settings && settings.times) || [...DEFAULT_TIMES];
+    let days = null;
+    let times = null;
+    try {
+      const scanner = await readScannerWindow();
+      days = normalizeDays(scanner.days);
+      times = normalizeTimes(scanner.times);
+    } catch (err) {
+      // Fall back to the locally saved copy below.
+    }
+    const settings = await SuperAdminSettings.findOne({ key: 'main' });
+    if (!days) days = normalizeDays(settings && settings.days) || [17, 18, 19, 20];
+    if (!times) times = normalizeTimes(settings && settings.times) || [...DEFAULT_TIMES];
     res.json({ days, times });
   } catch (err) {
     res.json({ days: [17, 18, 19, 20], times: [...DEFAULT_TIMES] });
@@ -61,15 +79,17 @@ router.post('/sync', async (req, res) => {
   if (new Set(days).size !== 4) {
     return res.status(400).json({ error: 'The 4 event dates must be different.' });
   }
-  const finalTimes = normalizeTimes(req.body && req.body.times) || [...DEFAULT_TIMES];
+  // Only override the scanner schedule when times were explicitly supplied;
+  // otherwise leave the QR-Scan control-panel slots untouched.
+  const suppliedTimes = normalizeTimes(req.body && req.body.times);
 
   try {
     const data = await syncScannerWindow({
       days,
-      times: finalTimes,
+      ...(suppliedTimes ? { times: suppliedTimes } : {}),
       ...(req.body && req.body.permissions ? { permissions: req.body.permissions } : {}),
     });
-    res.json({ ok: true, startDate: data.startDate, endDate: data.endDate, times: data.times || finalTimes });
+    res.json({ ok: true, startDate: data.startDate, endDate: data.endDate, times: data.times || suppliedTimes });
   } catch (err) {
     res.status(502).json({ error: err.message });
   }
