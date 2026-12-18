@@ -9,10 +9,13 @@ router.get('/', async (req, res) => {
   try {
     let settings = await SuperAdminSettings.findOne({ key: 'main' });
     const days = (settings && Array.isArray(settings.days) && settings.days.length === 4) ? settings.days : [17, 18, 19, 20];
-    const times = (settings && Array.isArray(settings.times) && settings.times.length === 4) ? settings.times : [];
+    const PERMANENT_TIMES = ['07:30-10:00','12:00-15:00','17:00-18:00','19:00-22:00'];
+    const LEGACY_TIMES = ['09:00-12:00','13:00-16:00','17:00-20:00','21:00-23:00'];
+    const rawTimes = (settings && Array.isArray(settings.times) && settings.times.length === 4) ? settings.times.map(String) : [];
+    const times = (rawTimes.length === 4 && JSON.stringify(rawTimes) !== JSON.stringify(LEGACY_TIMES)) ? (JSON.stringify(rawTimes) === JSON.stringify(PERMANENT_TIMES) ? rawTimes : PERMANENT_TIMES) : PERMANENT_TIMES;
     res.json({ days, times });
   } catch (err) {
-    res.json({ days: [17, 18, 19, 20], times: [] });
+    res.json({ days: [17, 18, 19, 20], times: ['07:30-10:00','12:00-15:00','17:00-18:00','19:00-22:00'] });
   }
 });
 
@@ -31,17 +34,20 @@ router.post('/sync', async (req, res) => {
   const times = Array.isArray(req.body && req.body.times)
     ? req.body.times.map(String).map(t => t.replace(/\s+/g, ''))
     : [];
-  if (times.length && (times.length !== 4 || times.some(t => !/^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(t)))) {
-    return res.status(400).json({ error: 'Provide 4 time ranges in HH:mm-HH:mm format.' });
-  }
+  // Permanent time slots (breakfast/lunch/snacks/dinner). Keep old values out.
+  const PERMANENT_TIMES = ['07:30-10:00', '12:00-15:00', '17:00-18:00', '19:00-22:00'];
+  const LEGACY_TIMES = ['09:00-12:00', '13:00-16:00', '17:00-20:00', '21:00-23:00'];
+  const finalTimes = (times.length === 4 && JSON.stringify(times) !== JSON.stringify(LEGACY_TIMES) && times.every(t => /^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(t)))
+    ? (JSON.stringify(times) === JSON.stringify(PERMANENT_TIMES) ? times : PERMANENT_TIMES)
+    : PERMANENT_TIMES;
 
   try {
     const data = await syncScannerWindow({
       days,
-      ...(times.length === 4 ? { times } : {}),
+      times: finalTimes,
       ...(req.body && req.body.permissions ? { permissions: req.body.permissions } : {}),
     });
-    res.json({ ok: true, startDate: data.startDate, endDate: data.endDate, times: data.times || times });
+    res.json({ ok: true, startDate: data.startDate, endDate: data.endDate, times: data.times || finalTimes });
   } catch (err) {
     res.status(502).json({ error: err.message });
   }

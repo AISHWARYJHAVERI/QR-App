@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { buildQRData, buildQRImageUrl, DEFAULT_QR_TIMES } from '../utils/qrDates';
+import { buildQRData, buildQRImageUrl, DEFAULT_QR_TIMES, QR_TIME_SLOT_LABELS } from '../utils/qrDates';
 import { printQRCards } from '../utils/printQR';
 import './SuperAdmin.css';
 
@@ -30,7 +30,7 @@ const SuperAdmin = () => {
   const [days, setDays] = useState(() => readLocal('qr_event_dates', DEFAULT_DAYS));
   const [month, setMonth] = useState(() => readLocal('qr_event_month', [String(DEFAULT_EVENT_MONTH)])[0]);
   const [year, setYear] = useState(() => readLocal('qr_event_year', [String(DEFAULT_EVENT_YEAR)])[0]);
-  const [times, setTimes] = useState(() => readLocal('qr_event_times', DEFAULT_QR_TIMES));
+  const [times, setTimes] = useState(() => [...DEFAULT_QR_TIMES]);
   const [admins, setAdmins] = useState([]);
   const [permissions, setPermissions] = useState({});
   const [savingSettings, setSavingSettings] = useState(false);
@@ -78,7 +78,7 @@ const SuperAdmin = () => {
     const nextDays = Array.isArray(savedDays) && savedDays.length === 4 ? savedDays.map(String) : readLocal('qr_event_dates', DEFAULT_DAYS);
     const nextMonth = String(savedMonth || DEFAULT_EVENT_MONTH);
     const nextYear = String(savedYear || DEFAULT_EVENT_YEAR);
-    const nextTimes = Array.isArray(savedTimes) && savedTimes.length === 4 ? savedTimes.map(String) : readLocal('qr_event_times', DEFAULT_QR_TIMES);
+    const nextTimes = [...DEFAULT_QR_TIMES];
     setDays(nextDays);
     setMonth(nextMonth);
     setYear(nextYear);
@@ -88,7 +88,8 @@ const SuperAdmin = () => {
     localStorage.setItem('qr_event_dates', JSON.stringify(nextDays.map(Number)));
     localStorage.setItem('qr_event_month', JSON.stringify([nextMonth]));
     localStorage.setItem('qr_event_year', JSON.stringify([nextYear]));
-    localStorage.setItem('qr_event_times', JSON.stringify(nextTimes));
+    localStorage.setItem('qr_event_times_v2', JSON.stringify(nextTimes));
+    localStorage.removeItem('qr_event_times');
     makeSuperQr(nextTimes);
   };
 
@@ -193,7 +194,7 @@ const SuperAdmin = () => {
       const nums = days.map(Number);
       const eventMonth = Number(month);
       const eventYear = Number(year);
-      const cleanTimes = times.map(t => String(t || '').replace(/\s+/g, ''));
+      const cleanTimes = [...DEFAULT_QR_TIMES];
       const response = await axios.put('/api/super-admin/settings', {
         days: nums,
         month: eventMonth,
@@ -219,12 +220,7 @@ const SuperAdmin = () => {
     const eventYear = Number(year);
     if (!Number.isInteger(eventMonth) || eventMonth < 1 || eventMonth > 12) { setSettingsMessage('Month must be between 1 and 12.'); return; }
     if (!Number.isInteger(eventYear) || eventYear < 2000 || eventYear > 2100) { setSettingsMessage('Year must be between 2000 and 2100.'); return; }
-    const cleanTimes = times.map(t => String(t || '').replace(/\s+/g, ''));
-    if (cleanTimes.some(t => !/^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(t))) {
-      setSettingsMessage('Use time ranges like 09:00-12:00.');
-      return;
-    }
-    if (new Set(cleanTimes).size !== 4) { setSettingsMessage('The 4 time ranges must be different.'); return; }
+    const cleanTimes = [...DEFAULT_QR_TIMES];
 
     setSavingSettings(true);
     const payloadPermissions = admins.map(a => ({
@@ -245,7 +241,8 @@ const SuperAdmin = () => {
       localStorage.setItem('qr_event_dates', JSON.stringify(nums));
       localStorage.setItem('qr_event_month', JSON.stringify([String(eventMonth)]));
       localStorage.setItem('qr_event_year', JSON.stringify([String(eventYear)]));
-      localStorage.setItem('qr_event_times', JSON.stringify(cleanTimes));
+      localStorage.setItem('qr_event_times_v2', JSON.stringify(cleanTimes));
+      localStorage.removeItem('qr_event_times');
       setDays(nums.map(String));
       setMonth(String(eventMonth));
       setYear(String(eventYear));
@@ -406,12 +403,12 @@ const SuperAdmin = () => {
                 </label>
               ))}
             </div>
-            <div className="sa-section-label">Time slots (IST, HH:mm-HH:mm)</div>
+            <div className="sa-section-label">Time slots (IST, permanent)</div>
             <div className="sa-fields-four">
-              {times.map((time, i) => (
+              {(QR_TIME_SLOT_LABELS.length === 4 ? QR_TIME_SLOT_LABELS : times.map((_, i) => ({ label: ['Morning','Afternoon','Evening','Night'][i], display: times[i] }))).map((slot, i) => (
                 <label key={i}>
-                  <span>{['Morning', 'Afternoon', 'Evening', 'Night'][i]}</span>
-                  <input type="text" value={time} disabled onChange={e => setTimes(prev => prev.map((x, j) => j === i ? e.target.value : x))} />
+                  <span>{slot.label}</span>
+                  <input type="text" value={slot.display || times[i]} disabled readOnly title={times[i] || DEFAULT_QR_TIMES[i]} />
                 </label>
               ))}
             </div>

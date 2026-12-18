@@ -1,8 +1,16 @@
 // Single source of truth for the date/time embedded in every QR code.
 // Day numbers and time ranges come from the Event Dates dialog; month/year come from the live clock.
 const TIMEZONE = 'Asia/Kolkata';
-const TIMES_KEY = 'qr_event_times';
-export const DEFAULT_QR_TIMES = ['09:00-12:00', '13:00-16:00', '17:00-20:00', '21:00-23:00'];
+const TIMES_KEY = 'qr_event_times_v2';
+// Permanent event time slots (IST). Internal format is 24h HH:mm-HH:mm for QR/scanner compatibility.
+export const DEFAULT_QR_TIMES = ['07:30-10:00', '12:00-15:00', '17:00-18:00', '19:00-22:00'];
+export const QR_TIME_SLOT_LABELS = [
+  { key: 'breakfast', label: 'Breakfast / Morning', display: '7:30 AM - 10:00 AM' },
+  { key: 'lunch', label: 'Lunch / Afternoon', display: '12:00 PM - 3:00 PM' },
+  { key: 'snacks', label: 'Light Evening Snacks', display: '5:00 PM - 6:00 PM' },
+  { key: 'dinner', label: 'Dinner / Night', display: '7:00 PM - 10:00 PM' },
+];
+const LEGACY_QR_TIMES = ['09:00-12:00', '13:00-16:00', '17:00-20:00', '21:00-23:00'];
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -16,13 +24,18 @@ export const normalizeQRTimes = (times) => {
   return result;
 };
 
+const sameTimes = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
+export const isLegacyQRTimes = (times) => sameTimes(normalizeQRTimes(times), LEGACY_QR_TIMES);
+
 export const loadQRTimes = () => {
   try {
     if (typeof localStorage !== 'undefined') {
+      // Remove old default slots so they never come back.
+      localStorage.removeItem('qr_event_times');
       const saved = normalizeQRTimes(JSON.parse(localStorage.getItem(TIMES_KEY)));
-      if (saved.length === 4) return saved;
+      if (saved.length === 4 && !isLegacyQRTimes(saved)) return saved;
     }
-  } catch { /* bad saved value — use defaults */ }
+  } catch { /* bad saved value - use defaults */ }
   return [...DEFAULT_QR_TIMES];
 };
 

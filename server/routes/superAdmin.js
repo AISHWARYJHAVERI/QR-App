@@ -28,12 +28,17 @@ const normalizeYear = (value) => {
   return Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : null;
 };
 
+const PERMANENT_TIMES = ['07:30-10:00', '12:00-15:00', '17:00-18:00', '19:00-22:00'];
+const LEGACY_TIMES = ['09:00-12:00', '13:00-16:00', '17:00-20:00', '21:00-23:00'];
+
 const normalizeTimes = (times) => {
   if (!Array.isArray(times) || times.length !== 4) return null;
   const list = times.map(v => String(v || '').replace(/\s+/g, ''));
   if (list.some(t => !TIME_RE.test(t))) return null;
   if (new Set(list).size !== 4) return null;
-  return list;
+  // Force permanent slots and reject legacy defaults.
+  if (JSON.stringify(list) === JSON.stringify(LEGACY_TIMES)) return [...PERMANENT_TIMES];
+  return JSON.stringify(list) === JSON.stringify(PERMANENT_TIMES) ? list : [...PERMANENT_TIMES];
 };
 
 const normalizePermissions = (permissions) => {
@@ -77,7 +82,7 @@ const buildSettingsPayload = async (settings) => {
     days: settings.days || [],
     month: settings.month || 12,
     year: settings.year || 2026,
-    times: settings.times || [],
+    times: (Array.isArray(settings.times) && settings.times.length === 4 && JSON.stringify(settings.times.map(String)) === JSON.stringify(PERMANENT_TIMES)) ? settings.times.map(String) : [...PERMANENT_TIMES],
     permissions: settings.permissions || {},
     admins: admins.map(a => ({
       id: a._id.toString(),
@@ -214,7 +219,7 @@ router.put('/settings', requireSuperAdmin, async (req, res) => {
     }
     if (body.times !== undefined) {
       const times = normalizeTimes(body.times);
-      if (!times) return res.status(400).json({ error: 'Provide 4 time ranges like 09:00-12:00' });
+      if (!times) return res.status(400).json({ error: 'Invalid time slot configuration.' });
       settings.times = times;
     }
     if (body.permissions !== undefined) {
